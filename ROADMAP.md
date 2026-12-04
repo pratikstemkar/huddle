@@ -109,7 +109,7 @@ Nothing here is started. Ordered roughly by how much each one helps a group get 
 
 | Idea | Notes |
 |---|---|
-| Offline-first local store | Already planned in `src/lib/trips.ts`; cache trips and queue writes so days and votes work without signal |
+| Offline-first local store | Reads done: every screen's data is cached (`src/lib/query-cache.ts`) and saved on the device per user, so tabs, trips and cold starts show the last data at once; opening a trip loads its other tabs in the background. Left: queue writes so days and votes work without signal |
 | Crash and error reporting | PostHog receives uncaught JavaScript errors and unhandled rejections when its variables are set. Left: native crashes, source maps, and an alert before the first real group |
 | Product analytics | PostHog receives screen views and product events (trip created, joined, locked and more) when its variables are set. Left: an invite-opened event and the funnel that shows where groups drop off |
 | Map and weather on places | Map preview and typical weather for the trip dates on each destination card |
