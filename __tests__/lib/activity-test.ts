@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { loadPrefs, nudgeSentText, nudgeTrip, savePrefs, timeAgo, useActivity, type ActivityItem } from '@/lib/activity';
 
 import { notificationState } from '../../test-utils/notifications-mock';
-import { channels, queriesFor, queueResult, rpcCalls } from '../../test-utils/supabase-mock';
+import { channels, queriesFor, queueResult, rpcCalls, supabase } from '../../test-utils/supabase-mock';
 
 const item = (over: Partial<ActivityItem> = {}): ActivityItem => ({
   id: 'n1',
@@ -37,6 +37,30 @@ describe('useActivity', () => {
     expect(ch.handlers[0].filter).toMatchObject({ table: 'notifications', filter: 'user_id=eq.u1' });
     await act(async () => ch.handlers[0].cb({ old: {} }));
     await waitFor(() => expect(result.current.unread).toBe(1));
+  });
+
+  it('shares one list and one channel between two mounted screens', async () => {
+    queueResult('notifications', { data: [item()] }, { data: [] });
+    const home = await renderHook(() => useActivity('u1'));
+    await waitFor(() => expect(home.result.current.loading).toBe(false));
+    const screen = await renderHook(() => useActivity('u1'));
+    // The second mount shows the cached list at once and, being fresh, doesn't fetch again.
+    expect(screen.result.current.items).toHaveLength(1);
+    expect(queriesFor('notifications')).toHaveLength(1);
+    expect(channels.filter((c) => c.name.startsWith('activity:u1'))).toHaveLength(1);
+
+    // One event reloads once for both.
+    const ch = channels.find((c) => c.name.startsWith('activity:u1'))!;
+    await act(async () => ch.handlers[0].cb({ old: {} }));
+    await waitFor(() => expect(home.result.current.items).toHaveLength(0));
+    expect(screen.result.current.items).toHaveLength(0);
+    expect(queriesFor('notifications')).toHaveLength(2);
+
+    // The channel stays until the last screen goes.
+    await screen.unmount();
+    expect(supabase.removeChannel).not.toHaveBeenCalled();
+    await home.unmount();
+    expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
   });
 
   it('marks items read straight away', async () => {

@@ -55,7 +55,7 @@ export default function PhotoViewer() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { trip, revalidate: revalidateTrip } = useTrip(id, me);
-  const { photos, loading, refresh: refreshAlbum } = useAlbum(id);
+  const { photos, loading, refresh: refreshAlbum, revalidate: revalidateAlbum } = useAlbum(id);
   const [index, setIndex] = useState<number | null>(null);
   const [fullUrls, setFullUrls] = useState<Map<string, string>>(new Map());
   const [deleting, setDeleting] = useState(false);
@@ -65,8 +65,8 @@ export default function PhotoViewer() {
   useFocusEffect(
     useCallback(() => {
       revalidateTrip();
-      refreshAlbum();
-    }, [revalidateTrip, refreshAlbum]),
+      revalidateAlbum();
+    }, [revalidateTrip, revalidateAlbum]),
   );
   // The trip itself stays fresh from the trip layout; only the album is watched here.
   useTripLive(id, refreshAlbum, ['trip_photos']);

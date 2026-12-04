@@ -97,12 +97,12 @@ function PushCard() {
 export default function Activity() {
   const { session } = useAuth();
   const { colors } = useTheme();
-  const { items, unread, loading, error, refresh, markRead } = useActivity(session?.user.id);
+  const { items, unread, loading, error, refresh, revalidate, markRead } = useActivity(session?.user.id);
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
 
   const open = (item: ActivityItem) => {

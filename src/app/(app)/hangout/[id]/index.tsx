@@ -99,15 +99,15 @@ export default function HangoutScreen() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { hangout, loading, error, refresh } = useHangout(id);
+  const { hangout, loading, error, refresh, revalidate } = useHangout(id);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
   useGroupsLive(!!me, refresh);
 

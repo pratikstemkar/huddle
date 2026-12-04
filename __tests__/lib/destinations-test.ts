@@ -1,6 +1,7 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { hostOf, normaliseUrl, rankDestinations, suggestDestination, useDestinations, withPhotos } from '@/lib/destinations';
+import { useTrip } from '@/lib/trips';
 import { photoState } from '../../test-utils/photo-mocks';
 import { queriesFor, queueResult, storageCallsFor } from '../../test-utils/supabase-mock';
 
@@ -259,5 +260,45 @@ describe('useDestinations', () => {
     await act(() => result.current.remove('a'));
     expect(result.current.list).toHaveLength(2);
     expect(result.current.error).toMatch(/Couldn't remove/);
+  });
+
+  it('shares one copy between mounts: a second screen shows it at once and does not fetch again', async () => {
+    await loaded();
+    const second = await renderHook(() => useDestinations('t1', ME));
+    expect(second.result.current.list.map((d) => d.id)).toEqual(['b', 'a']);
+    expect(second.result.current.loading).toBe(false);
+    second.result.current.revalidate();
+    expect(queriesFor('destinations')).toHaveLength(1);
+  });
+
+  it('votes against the latest list, not the one a stale callback was made with', async () => {
+    const { result } = await loaded();
+    const staleToggle = result.current.toggleVote;
+    queueResult('destinations', { data: [...rows, row('c', '2027-01-01T11:00:00Z')] });
+    queueResult('votes', { data: [] });
+    await act(() => result.current.refresh());
+    expect(result.current.list.map((d) => d.id)).toContain('c');
+    await act(() => staleToggle('c'));
+    expect(result.current.list.find((d) => d.id === 'c')).toMatchObject({ iVoted: true, voteCount: 1 });
+  });
+
+  it('refetches the places on screen after a suggestion is saved', async () => {
+    const { result } = await loaded();
+    queueResult('destinations', {}, { data: [...rows, row('c', '2027-01-01T11:00:00Z')] });
+    queueResult('votes', { data: [] });
+    await act(() => suggestDestination('t1', { title: 'Place c' }));
+    await waitFor(() => expect(result.current.list).toHaveLength(3));
+  });
+  it('refetches the trip detail other tabs show after my vote, without waiting for realtime', async () => {
+    const TRIP = 'aaaaaaaa-0000-0000-0000-000000000001';
+    const trip = await renderHook(() => useTrip(TRIP, ME));
+    await act(() => trip.result.current.refresh());
+    const before = queriesFor('trips').length;
+    queueResult('destinations', { data: rows.map((r) => ({ ...r, trip_id: TRIP })) });
+    queueResult('votes', { data: [] });
+    const places = await renderHook(() => useDestinations(TRIP, ME));
+    await act(() => places.result.current.refresh());
+    await act(() => places.result.current.toggleVote('a'));
+    await waitFor(() => expect(queriesFor('trips').length).toBeGreaterThan(before));
   });
 });

@@ -85,14 +85,14 @@ export function InvitePanel({ tripId, groupId }: { tripId: string; groupId?: str
   const { trip, loading, error, revalidate } = useTrip(tripId, myId);
   const [copied, flashCopied] = useFlash();
   const [shareCopied, flashShareCopied] = useFlash();
-  const { groups, refresh: refreshGroups } = useGroups(myId);
-  const { pending, refresh: refreshPending } = usePendingTripInvites(tripId);
+  const { groups, revalidate: revalidateGroups } = useGroups(myId);
+  const { pending, refresh: refreshPending, revalidate: revalidatePending } = usePendingTripInvites(tripId);
 
   useEffect(() => {
     revalidate();
-    refreshGroups();
-    refreshPending();
-  }, [revalidate, refreshGroups, refreshPending]);
+    revalidateGroups();
+    revalidatePending();
+  }, [revalidate, revalidateGroups, revalidatePending]);
   // The trip itself stays fresh from the trip layout; only the pending invites are watched here.
   useTripLive(tripId, refreshPending, ['trip_members', 'trip_invites']);
 

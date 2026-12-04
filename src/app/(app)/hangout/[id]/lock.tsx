@@ -22,7 +22,7 @@ export default function LockHangout() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { hangout, refresh } = useHangout(id);
+  const { hangout, refresh, revalidate } = useHangout(id);
   const { share, copied } = useShareOrCopy();
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -30,8 +30,8 @@ export default function LockHangout() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
   useGroupsLive(!!me, refresh);
 

@@ -41,13 +41,13 @@ export default function PlanItemSheet() {
   const { colors } = useTheme();
   const { trip, loading: tripLoading, revalidate: revalidateTrip } = useTrip(id, myId);
   const plan = usePlan(id);
-  const refreshPlan = plan.refresh;
+  const revalidatePlan = plan.revalidate;
 
   useFocusEffect(
     useCallback(() => {
       revalidateTrip();
-      refreshPlan();
-    }, [revalidateTrip, refreshPlan]),
+      revalidatePlan();
+    }, [revalidateTrip, revalidatePlan]),
   );
 
   const editing = !!itemId;

@@ -43,15 +43,15 @@ export default function PlanTab() {
   const { colors } = useTheme();
   const { trip, loading, error, revalidate: revalidateTrip } = useTrip(id, myId);
   const plan = usePlan(id);
-  const refreshPlan = plan.refresh;
+  const { refresh: refreshPlan, revalidate: revalidatePlan } = plan;
   const [picked, setPicked] = useState<Day | null>(null);
   const [showOff, setShowOff] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       revalidateTrip();
-      refreshPlan();
-    }, [revalidateTrip, refreshPlan]),
+      revalidatePlan();
+    }, [revalidateTrip, revalidatePlan]),
   );
   // The trip itself stays fresh from the trip layout; only the plan is watched here.
   useTripLive(id, refreshPlan, [...LIVE_TABLES]);

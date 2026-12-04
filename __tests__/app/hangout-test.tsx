@@ -8,7 +8,7 @@ jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
 let mockSession: unknown = null;
 jest.mock('@/lib/auth', () => ({ ...jest.requireActual('@/lib/auth'), useAuth: () => ({ session: mockSession }) }));
 
-let mockHangout: { hangout: HangoutDetail | null; loading: boolean; error: string | null; refresh: jest.Mock };
+let mockHangout: { hangout: HangoutDetail | null; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/hangouts', () => ({
   ...jest.requireActual('@/lib/hangouts'),
   useHangout: () => mockHangout,
@@ -57,7 +57,7 @@ function hangout(over: Partial<HangoutDetail> = {}): HangoutDetail {
 
 beforeEach(() => {
   mockSession = sessionFor('u2', 'Meera Rao');
-  mockHangout = { hangout: hangout(), loading: false, error: null, refresh: jest.fn().mockResolvedValue(undefined) };
+  mockHangout = { hangout: hangout(), loading: false, error: null, refresh: jest.fn().mockResolvedValue(undefined), revalidate: jest.fn() };
   for (const fn of [answerHangout, lockHangout, cancelHangout]) fn.mockReset().mockResolvedValue(undefined);
   addEventToCalendar.mockClear();
   mockShare.mockReset();

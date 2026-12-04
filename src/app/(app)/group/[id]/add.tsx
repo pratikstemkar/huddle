@@ -14,16 +14,16 @@ import { space } from '@/theme/tokens';
 export default function AddToGroup() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
-  const { group, refresh: refreshGroup } = useGroup(id, session?.user.id);
-  const { people, loading, refresh: refreshPeople } = useKnownPeople();
+  const { group, revalidate: revalidateGroup } = useGroup(id, session?.user.id);
+  const { people, loading, revalidate: revalidatePeople } = useKnownPeople();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    refreshGroup();
-    refreshPeople();
-  }, [refreshGroup, refreshPeople]);
+    revalidateGroup();
+    revalidatePeople();
+  }, [revalidateGroup, revalidatePeople]);
 
   // Members and people already invited can't be picked again.
   const disabled = new Map<string, string>();

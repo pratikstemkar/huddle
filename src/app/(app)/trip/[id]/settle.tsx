@@ -28,7 +28,7 @@ export default function SettleSheet() {
   const me = session?.user.id;
   const { colors } = useTheme();
   const { trip, loading: tripLoading, revalidate: revalidateTrip } = useTrip(id, me);
-  const { lines: mine, expenses, settlements, loading: splitLoading, error: splitError, refresh: refreshSplit } = useSplit(id, me);
+  const { lines: mine, expenses, settlements, loading: splitLoading, error: splitError, revalidate: revalidateSplit } = useSplit(id, me);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
@@ -36,8 +36,8 @@ export default function SettleSheet() {
   useFocusEffect(
     useCallback(() => {
       revalidateTrip();
-      refreshSplit();
-    }, [revalidateTrip, refreshSplit]),
+      revalidateSplit();
+    }, [revalidateTrip, revalidateSplit]),
   );
 
   const names = useMoneyNames(trip?.members ?? NO_MEMBERS, expenses, settlements);

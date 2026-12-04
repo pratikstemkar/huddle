@@ -165,9 +165,9 @@ export default function TripScreen() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { trip, loading, error, refresh, revalidate } = useTrip(id, me);
-  const { stats, refresh: refreshStats } = useTripStats(id);
+  const { stats, refresh: refreshStats, revalidate: revalidateStats } = useTripStats(id);
   const split = useSplit(id, me);
-  const refreshSplit = split.refresh;
+  const { refresh: refreshSplit, revalidate: revalidateSplit } = split;
   const { colors } = useTheme();
   const { share } = useShareOrCopy();
   const toast = useToast();
@@ -180,8 +180,9 @@ export default function TripScreen() {
   useFocusEffect(
     useCallback(() => {
       revalidate();
-      reloadExtras();
-    }, [revalidate, reloadExtras]),
+      revalidateStats();
+      revalidateSplit();
+    }, [revalidate, revalidateStats, revalidateSplit]),
   );
 
   // The trip itself stays fresh from the trip layout; only the stats and the split are watched here.

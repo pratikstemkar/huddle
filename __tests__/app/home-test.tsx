@@ -17,7 +17,7 @@ jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ session: mockSession }),
 }));
 
-let mockProfile: { profile: unknown; loading: boolean; error: null; refresh: jest.Mock };
+let mockProfile: { profile: unknown; loading: boolean; error: null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/profile', () => ({ useMyProfile: () => mockProfile }));
 
 type TripsState = {
@@ -66,7 +66,7 @@ describe('Home', () => {
   beforeEach(() => {
     mockSession = sessionFor('u1', 'Aarav Shah');
     mockTrips = { trips: [], covers: new Map(), summaries: new Map(), photoCounts: new Map(), loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
-    mockProfile = { profile: null, loading: false, error: null, refresh: jest.fn() };
+    mockProfile = { profile: null, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
     leadingPlaceName.mockResolvedValue(null);
   });
 
@@ -76,7 +76,7 @@ describe('Home', () => {
     expect(screen.getByText('Where to next?')).toBeTruthy();
     expect(screen.getByText('A', { includeHiddenElements: true })).toBeTruthy();
     expect(mockTrips.revalidate).toHaveBeenCalled();
-    expect(mockProfile.refresh).toHaveBeenCalled();
+    expect(mockProfile.revalidate).toHaveBeenCalled();
   });
 
   it('uses the name from my profile once it loads', async () => {

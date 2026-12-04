@@ -48,7 +48,7 @@ export default function ProfileScreen() {
   const { colors } = useTheme();
   const { preference, setPreference } = useThemePreference();
   const userId = session?.user.id;
-  const { profile, loading, refresh } = useMyProfile(userId);
+  const { profile, loading, refresh, revalidate } = useMyProfile(userId);
   const tour = useTour();
 
   // Drafts stay null until edited, so a reload never overwrites what you typed.
@@ -61,8 +61,8 @@ export default function ProfileScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
 
   if (loading && !profile) {

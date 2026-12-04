@@ -14,7 +14,7 @@ jest.mock('@/lib/realtime', () => ({ useTripLive: jest.fn() }));
 let mockState: ReturnType<typeof tripState>;
 jest.mock('@/lib/trips', () => ({ ...jest.requireActual('@/lib/trips'), useTrip: () => mockState }));
 
-let mockAlbum: { photos: AlbumPhoto[]; loading: boolean; error: string | null; refresh: jest.Mock };
+let mockAlbum: { photos: AlbumPhoto[]; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/trip-photos', () => ({
   ...jest.requireActual('@/lib/trip-photos'),
   useAlbum: () => mockAlbum,
@@ -73,7 +73,7 @@ describe('Photos tab', () => {
     setParams({ id: TRIP_ID });
     mockSession = sessionFor(ORGANISER);
     mockState = tripState(dated);
-    mockAlbum = { photos: ALBUM, loading: false, error: null, refresh: jest.fn() };
+    mockAlbum = { photos: ALBUM, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
     mockPip = null;
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
@@ -83,7 +83,8 @@ describe('Photos tab', () => {
   it('loads on focus and follows live album changes', async () => {
     await render(<PhotosTab />);
     expect(mockState.revalidate).toHaveBeenCalled();
-    expect(mockAlbum.refresh).toHaveBeenCalled();
+    expect(mockAlbum.revalidate).toHaveBeenCalled();
+    expect(mockAlbum.refresh).not.toHaveBeenCalled();
     expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockAlbum.refresh, ['trip_photos']);
   });
 
@@ -153,7 +154,7 @@ describe('Photos tab', () => {
   });
 
   it('shows a spinner on first load', async () => {
-    mockAlbum = { photos: [], loading: true, error: null, refresh: jest.fn() };
+    mockAlbum = { photos: [], loading: true, error: null, refresh: jest.fn(), revalidate: jest.fn() };
     await render(<PhotosTab />);
     expect(screen.getByLabelText('Loading photos')).toBeTruthy();
   });

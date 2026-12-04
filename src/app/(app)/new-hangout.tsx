@@ -43,7 +43,7 @@ export default function NewHangout() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { groups, loading, refresh: refreshGroups } = useGroups(me);
+  const { groups, loading, revalidate: revalidateGroups } = useGroups(me);
 
   const [step, setStep] = useState<'details' | 'times'>('details');
   const [kind, setKind] = useState<HangoutKind>('dinner');
@@ -66,16 +66,16 @@ export default function NewHangout() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshGroups();
-    }, [refreshGroups]),
+      revalidateGroups();
+    }, [revalidateGroups]),
   );
 
   const groupId = picked ?? (groups.some((g) => g.id === groupParam) ? (groupParam as string) : (groups[0]?.id ?? null));
-  const { group, refresh: refreshGroup } = useGroup(groupId ?? undefined, me);
+  const { group, revalidate: revalidateGroup } = useGroup(groupId ?? undefined, me);
   useFocusEffect(
     useCallback(() => {
-      refreshGroup();
-    }, [refreshGroup]),
+      revalidateGroup();
+    }, [revalidateGroup]),
   );
 
   const others = group && group.id === groupId ? group.members.filter((m) => m.user_id !== me) : [];

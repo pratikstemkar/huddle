@@ -1,3 +1,5 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
 import { queueResult, rpcCalls, queriesFor } from '../../test-utils/supabase-mock';
 import {
   acceptGroupInvite,
@@ -14,6 +16,7 @@ import {
   removeGroupMember,
   setGroupRole,
   updateGroup,
+  useGroups,
 } from '@/lib/groups';
 
 jest.mock('expo-linking', () => ({ createURL: (path: string) => `huddle://${path}` }));
@@ -96,5 +99,35 @@ describe('group calls', () => {
     await expect(groupInvitePreview('college1')).resolves.toEqual({ name: 'College gang', color: 'iris', members: 6 });
     queueResult('rpc:group_invite_preview', { data: [] });
     await expect(groupInvitePreview('nope')).resolves.toBeNull();
+  });
+});
+
+describe('useGroups', () => {
+  const G = { id: 'g1', name: 'College gang', color: 'iris', invite_code: 'c', created_at: '2027-01-01' };
+  const summary = { group_id: 'g1', members: 2, trips: 1, my_role: 'admin' };
+
+  it('loads my groups and invites, shared between screens', async () => {
+    queueResult('groups', { data: [G] });
+    queueResult('rpc:group_summaries', { data: [summary] });
+    queueResult('group_members', { data: [{ group_id: 'g1', user_id: 'me', role: 'admin', joined_at: '2020-01-01', profiles: { display_name: 'Aarav', avatar_url: null, avatar_color: null } }] });
+    queueResult('rpc:my_group_invites', { data: [] });
+    const first = await renderHook(() => useGroups('me'));
+    expect(first.result.current.loading).toBe(true);
+    await act(() => first.result.current.refresh());
+    expect(first.result.current.groups).toMatchObject([{ id: 'g1', members: 2, trips: 1, myRole: 'admin' }]);
+    const second = await renderHook(() => useGroups('me'));
+    expect(second.result.current.groups).toHaveLength(1);
+    second.result.current.revalidate();
+    expect(queriesFor('groups')).toHaveLength(1);
+  });
+
+  it('reloads a mounted list after a group changes', async () => {
+    queueResult('groups', { data: [G] }, {}, { data: [{ ...G, name: 'Renamed' }] });
+    queueResult('rpc:group_summaries', { data: [summary] }, { data: [summary] });
+    queueResult('rpc:my_group_invites', { data: [] }, { data: [] });
+    const { result } = await renderHook(() => useGroups('me'));
+    await act(() => result.current.refresh());
+    await act(() => updateGroup('g1', { name: 'Renamed' }));
+    await waitFor(() => expect(result.current.groups[0]?.name).toBe('Renamed'));
   });
 });

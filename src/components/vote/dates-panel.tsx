@@ -28,7 +28,7 @@ type Props = {
 export function DatesPanel({ trip, me, header }: Props) {
   const { colors } = useTheme();
   const av = useAvailability(trip.id, me);
-  const refreshAvailability = av.refresh;
+  const { refresh: refreshAvailability, revalidate: revalidateAvailability } = av;
   const [mode, setMode] = useState<CalendarMode>('mine');
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -37,8 +37,8 @@ export function DatesPanel({ trip, me, header }: Props) {
 
   useFocusEffect(
     useCallback(() => {
-      refreshAvailability();
-    }, [refreshAvailability]),
+      revalidateAvailability();
+    }, [revalidateAvailability]),
   );
 
   // The trip itself stays fresh from the trip layout; only this panel's own data is watched here.

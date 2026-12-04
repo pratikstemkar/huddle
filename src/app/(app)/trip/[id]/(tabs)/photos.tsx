@@ -31,7 +31,7 @@ export default function PhotosTab() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { trip, loading: tripLoading, error: tripError, revalidate: revalidateTrip, refresh: refreshTrip } = useTrip(id, me);
-  const { photos, loading: albumLoading, error: albumError, refresh: refreshAlbum } = useAlbum(id);
+  const { photos, loading: albumLoading, error: albumError, refresh: refreshAlbum, revalidate: revalidateAlbum } = useAlbum(id);
   const [chip, setChip] = useState<AlbumChip>('all');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -39,8 +39,8 @@ export default function PhotosTab() {
   useFocusEffect(
     useCallback(() => {
       revalidateTrip();
-      refreshAlbum();
-    }, [revalidateTrip, refreshAlbum]),
+      revalidateAlbum();
+    }, [revalidateTrip, revalidateAlbum]),
   );
   // The trip itself stays fresh from the trip layout; only the album is watched here.
   useTripLive(id, refreshAlbum, ['trip_photos']);

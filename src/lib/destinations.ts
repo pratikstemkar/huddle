@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 import { posthog } from '@/config/posthog';
 
 import { deleteLocalCopy, keepLocalCopy, removePhotos, signPhotos, uploadPhoto } from './place-photo';
+import { getQueryData, invalidate, useSharedQuery } from './query-cache';
+import { invalidateTripSummary, tripDataKey } from './query-keys';
 import { supabase } from './supabase';
 
 /** The columns every destinations query selects. */
@@ -107,78 +109,109 @@ export async function suggestDestination(tripId: string, input: SuggestionInput)
     throw error;
   }
   if (input.photoUri) keepLocalCopy(tripId, id, input.photoUri);
+  // Every view of this trip's data: the places list, and the trip detail (Trip tab, lock sheet) that lists places too.
+  invalidate(`trip:${tripId}:`);
   return id;
 }
 
+const NO_DESTINATIONS: Destination[] = [];
+
+/** Same order as `rankDestinations`: most votes first, oldest first among ties. */
+const byVotes = (a: Destination, b: Destination) => b.voteCount - a.voteCount || (a.created_at < b.created_at ? -1 : 1);
+
+/**
+ * A trip's ranked places. Shared and cached per trip and viewer: nothing loads until a caller runs `revalidate()`
+ * (fetches only when the list is over 30s old) or `refresh()` (always fetches).
+ */
 export function useDestinations(tripId: string | undefined, me: string | undefined) {
-  const [list, setList] = useState<Destination[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const key = tripId ? tripDataKey(tripId, `destinations:${me ?? ''}`) : null;
+  const [actionError, setActionError] = useState<string | null>(null);
+  const {
+    data,
+    loading,
+    error: loadError,
+    refresh: refreshQuery,
+    revalidate,
+    mutate,
+  } = useSharedQuery<Destination[]>(key, async () => {
+    const [destRes, votesRes] = await Promise.all([
+      supabase.from('destinations').select(DESTINATION_COLUMNS).eq('trip_id', tripId!),
+      supabase.from('votes').select('destination_id, user_id').eq('trip_id', tripId!),
+    ]);
+    const failed = destRes.error ?? votesRes.error;
+    if (failed) throw failed;
+    const rows = await withPhotos((destRes.data ?? []) as DestinationRow[]);
+    return rankDestinations(rows, votesRes.data ?? [], me);
+  });
+  const list = data ?? NO_DESTINATIONS;
 
   const refresh = useCallback(async () => {
-    if (!tripId) return;
-    const [destRes, votesRes] = await Promise.all([
-      supabase.from('destinations').select(DESTINATION_COLUMNS).eq('trip_id', tripId),
-      supabase.from('votes').select('destination_id, user_id').eq('trip_id', tripId),
-    ]);
-    if (destRes.error || votesRes.error) setError("Couldn't load the places. Check your connection and try again.");
-    else {
-      setError(null);
-      const rows = await withPhotos((destRes.data ?? []) as DestinationRow[]);
-      setList(rankDestinations(rows, votesRes.data ?? [], me));
-    }
-    setLoading(false);
-  }, [tripId, me]);
+    await refreshQuery();
+    // A reload says what's true now, so it replaces any earlier "couldn't save" message.
+    setActionError(null);
+  }, [refreshQuery]);
 
   /** Votes or un-votes. Updates the screen straight away and rolls back if saving fails. */
   const toggleVote = useCallback(
     async (destinationId: string) => {
-      if (!tripId || !me) return;
-      const current = list.find((d) => d.id === destinationId);
+      if (!key || !tripId || !me) return;
+      // Read through the cache: the list may have changed since this callback was made.
+      const current = getQueryData<Destination[]>(key)?.find((d) => d.id === destinationId);
       if (!current) return;
       const vote = !current.iVoted;
       const apply = (on: boolean) =>
-        setList((prev) => {
-          const rows = prev.map((d) => {
-            if (d.id !== destinationId) return d;
-            const voters = on ? [...d.voters.filter((u) => u !== me), me] : d.voters.filter((u) => u !== me);
-            return { ...d, voters, voteCount: voters.length, iVoted: on };
-          });
-          return rows.sort((a, b) => b.voteCount - a.voteCount || (a.created_at < b.created_at ? -1 : 1));
-        });
+        mutate((prev) =>
+          prev
+            ?.map((d) => {
+              if (d.id !== destinationId) return d;
+              const voters = on ? [...d.voters.filter((u) => u !== me), me] : d.voters.filter((u) => u !== me);
+              return { ...d, voters, voteCount: voters.length, iVoted: on };
+            })
+            .sort(byVotes),
+        );
 
       apply(vote);
-      setError(null);
+      setActionError(null);
       const res = vote
         ? await supabase.from('votes').upsert({ destination_id: destinationId, trip_id: tripId, user_id: me }, { onConflict: 'destination_id,user_id', ignoreDuplicates: true })
         : await supabase.from('votes').delete().eq('destination_id', destinationId).eq('user_id', me);
       if (res.error) {
         apply(!vote);
-        setError("Couldn't save your vote. Check your connection and try again.");
+        setActionError("Couldn't save your vote. Check your connection and try again.");
       } else {
+        invalidateTripSummary(tripId, me);
         posthog?.capture('destination_vote_changed', { vote_action: vote ? 'added' : 'removed' });
       }
     },
-    [tripId, me, list],
+    [key, tripId, me, mutate],
   );
 
   const remove = useCallback(
     async (destinationId: string) => {
-      const place = list.find((d) => d.id === destinationId);
+      const place = key ? getQueryData<Destination[]>(key)?.find((d) => d.id === destinationId) : undefined;
       const { error } = await supabase.from('destinations').delete().eq('id', destinationId);
       if (error) {
-        setError("Couldn't remove that place. Check your connection and try again.");
+        setActionError("Couldn't remove that place. Check your connection and try again.");
         return;
       }
-      setError(null);
-      setList((prev) => prev.filter((d) => d.id !== destinationId));
+      setActionError(null);
+      mutate((prev) => prev?.filter((d) => d.id !== destinationId));
+      if (tripId && me) invalidateTripSummary(tripId, me);
       if (place?.image_path) {
         removePhotos([place.image_path]).catch(() => {});
         deleteLocalCopy(place.trip_id, place.id);
       }
     },
-    [list],
+    [key, tripId, me, mutate],
   );
 
-  return { list, loading, error, refresh, toggleVote, remove };
+  return {
+    list,
+    loading,
+    error: actionError ?? (loadError ? "Couldn't load the places. Check your connection and try again." : null),
+    refresh,
+    revalidate,
+    toggleVote,
+    remove,
+  };
 }

@@ -250,7 +250,7 @@ export default function Home() {
   const { session } = useAuth();
   const { colors } = useTheme();
   const { trips, covers, summaries, photoCounts, loading, error, revalidate } = useTrips(session?.user.id);
-  const { profile, refresh: refreshProfile } = useMyProfile(session?.user.id);
+  const { profile, revalidate: revalidateProfile } = useMyProfile(session?.user.id);
   const { unread } = useActivity(session?.user.id);
   const name = profile?.display_name ?? displayName(session);
   const today = todayDay();
@@ -264,8 +264,8 @@ export default function Home() {
     useCallback(() => {
       // Shows the cached list at once; fetches only when it's over 30s old or something changed it.
       revalidate();
-      refreshProfile();
-    }, [revalidate, refreshProfile]),
+      revalidateProfile();
+    }, [revalidate, revalidateProfile]),
   );
 
   return (

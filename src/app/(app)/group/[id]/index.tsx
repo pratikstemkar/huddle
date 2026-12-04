@@ -50,8 +50,8 @@ export default function GroupDetails() {
   useAskForPush();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { group, loading, error, refresh } = useGroup(id, me);
-  const { hangouts: myHangouts, refresh: refreshHangouts } = useMyHangouts();
+  const { group, loading, error, refresh, revalidate } = useGroup(id, me);
+  const { hangouts: myHangouts, refresh: refreshHangouts, revalidate: revalidateHangouts } = useMyHangouts();
   const hangouts = myHangouts.filter((h) => h.group_id === id && h.status !== 'cancelled');
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -63,9 +63,9 @@ export default function GroupDetails() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-      refreshHangouts();
-    }, [refresh, refreshHangouts]),
+      revalidate();
+      revalidateHangouts();
+    }, [revalidate, revalidateHangouts]),
   );
   useGroupsLive(!!id, () => {
     refresh();

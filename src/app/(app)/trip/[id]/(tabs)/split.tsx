@@ -37,14 +37,14 @@ export default function SplitTab() {
   const { colors } = useTheme();
   const { trip, loading: tripLoading, error: tripError, revalidate: revalidateTrip, refresh: refreshTrip } = useTrip(id, me);
   const split = useSplit(id, me);
-  const { refresh: refreshSplit } = split;
+  const { refresh: refreshSplit, revalidate: revalidateSplit } = split;
   const [undoError, setUndoError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       revalidateTrip();
-      refreshSplit();
-    }, [revalidateTrip, refreshSplit]),
+      revalidateSplit();
+    }, [revalidateTrip, revalidateSplit]),
   );
   // The trip itself stays fresh from the trip layout; only the split is watched here.
   useTripLive(id, refreshSplit, [...LIVE_TABLES]);

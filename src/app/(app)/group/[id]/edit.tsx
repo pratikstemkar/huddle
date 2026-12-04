@@ -14,15 +14,15 @@ import { space, type TripColor } from '@/theme/tokens';
 export default function EditGroup() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
-  const { group, refresh } = useGroup(id, session?.user.id);
+  const { group, revalidate } = useGroup(id, session?.user.id);
   const [name, setName] = useState<string | null>(null);
   const [color, setColor] = useState<TripColor | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    revalidate();
+  }, [revalidate]);
 
   const save = async () => {
     const trimmed = (name ?? group?.name ?? '').trim();

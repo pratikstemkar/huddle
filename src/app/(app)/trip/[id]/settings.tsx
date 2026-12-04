@@ -45,7 +45,7 @@ export default function TripSettings() {
   const { colors } = useTheme();
   const { trip, loading, refresh, revalidate } = useTrip(id, me);
   const split = useSplit(id, me);
-  const refreshSplit = split.refresh;
+  const { refresh: refreshSplit, revalidate: revalidateSplit } = split;
 
   // null until the organiser types, so live updates to the name never overwrite their edit.
   const [draft, setDraft] = useState<string | null>(null);
@@ -74,8 +74,8 @@ export default function TripSettings() {
   useFocusEffect(
     useCallback(() => {
       revalidate();
-      refreshSplit();
-    }, [revalidate, refreshSplit]),
+      revalidateSplit();
+    }, [revalidate, revalidateSplit]),
   );
   // The trip itself stays fresh from the trip layout; only what this sheet adds is watched here.
   useTripLive(id, refreshSplit, ['expenses', 'settlements', 'trip_members']);

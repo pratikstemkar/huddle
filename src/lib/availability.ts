@@ -3,6 +3,8 @@ import { useCallback, useRef, useState } from 'react';
 import { posthog } from '@/config/posthog';
 
 import { addDays, type Day } from './dates';
+import { useSharedQuery } from './query-cache';
+import { invalidateTripSummary, tripDataKey } from './query-keys';
 import { supabase } from './supabase';
 
 export type Availability = {
@@ -79,43 +81,49 @@ function withMyDay(prev: Availability, day: Day, on: boolean, me: string): Avail
   return { myDays, who, counts };
 }
 
+/**
+ * The trip's free days: mine, everyone's counts and (when the trip shows it) who. Shared and cached per trip and
+ * viewer: nothing loads until a caller runs `revalidate()` (fetches only when over 30s old) or `refresh()`.
+ */
 export function useAvailability(tripId: string | undefined, me: string | undefined) {
-  const [data, setData] = useState<Availability>(EMPTY);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   // Days still being saved, with the state I asked for. A reload that lands mid-save would otherwise
   // flash the old state back for a moment (the realtime reload after one tap often races the next tap).
   const pending = useRef(new Map<Day, { on: boolean; token: number }>());
-  // Bumped on every save and every reload, so a reload that started before the latest change is dropped.
+  // Bumped on every save, so a reload that started before the latest change is thrown away and run again.
   const changes = useRef(0);
-  const reloads = useRef(0);
   // Saves for the same day run one after another, so a quick mark-then-clear can't reach the server reversed.
   const queue = useRef(new Map<Day, Promise<unknown>>());
 
-  const refresh = useCallback(async () => {
-    if (!tripId) return;
-    const reload = ++reloads.current;
+  const {
+    data,
+    loading,
+    error: loadError,
+    refresh: refreshQuery,
+    revalidate,
+    mutate,
+  } = useSharedQuery<Availability>(tripId ? tripDataKey(tripId, `availability:${me ?? ''}`) : null, async () => {
     for (;;) {
       const changesAtStart = changes.current;
       const [rowsRes, countsRes] = await Promise.all([
-        supabase.from('availability').select('user_id, day').eq('trip_id', tripId),
-        supabase.from('day_counts').select('day, free').eq('trip_id', tripId),
+        supabase.from('availability').select('user_id, day').eq('trip_id', tripId!),
+        supabase.from('day_counts').select('day, free').eq('trip_id', tripId!),
       ]);
-      // A newer reload is on its way; let it decide.
-      if (reload !== reloads.current) return;
-      if (rowsRes.error || countsRes.error) setError("Couldn't load everyone's days. Check your connection and try again.");
+      const failed = rowsRes.error ?? countsRes.error;
+      if (failed) throw failed;
       // I changed a day while this was loading, so it may be from before that change. Load again.
-      else if (changes.current !== changesAtStart) continue;
-      else {
-        setError(null);
-        let next = summarise(rowsRes.data ?? [], me, countsRes.data ?? []);
-        if (me) for (const [day, { on }] of pending.current) next = withMyDay(next, day, on, me);
-        setData(next);
-      }
-      setLoading(false);
-      return;
+      if (changes.current !== changesAtStart) continue;
+      let next = summarise(rowsRes.data ?? [], me, countsRes.data ?? []);
+      if (me) for (const [day, { on }] of pending.current) next = withMyDay(next, day, on, me);
+      return next;
     }
-  }, [tripId, me]);
+  });
+
+  const refresh = useCallback(async () => {
+    await refreshQuery();
+    // A reload says what's true now, so it replaces any earlier "couldn't save" message.
+    setActionError(null);
+  }, [refreshQuery]);
 
   /** Marks or clears one of my days. Updates the screen straight away and rolls back if saving fails. */
   const setDay = useCallback(
@@ -123,8 +131,8 @@ export function useAvailability(tripId: string | undefined, me: string | undefin
       if (!tripId || !me) return;
       const token = ++changes.current;
       pending.current.set(day, { on: free, token });
-      setData((prev) => withMyDay(prev, day, free, me));
-      setError(null);
+      mutate((prev) => withMyDay(prev ?? EMPTY, day, free, me));
+      setActionError(null);
       const save = async () =>
         free
           ? await supabase.from('availability').upsert({ trip_id: tripId, user_id: me, day }, { onConflict: 'trip_id,user_id,day', ignoreDuplicates: true })
@@ -138,14 +146,22 @@ export function useAvailability(tripId: string | undefined, me: string | undefin
       if (pending.current.get(day)?.token !== token) return;
       pending.current.delete(day);
       if (res.error) {
-        setData((prev) => withMyDay(prev, day, !free, me));
-        setError("Couldn't save that day. Check your connection and try again.");
+        mutate((prev) => withMyDay(prev ?? EMPTY, day, !free, me));
+        setActionError("Couldn't save that day. Check your connection and try again.");
       } else {
+        invalidateTripSummary(tripId, me);
         posthog?.capture('availability_updated', { available: free });
       }
     },
-    [tripId, me],
+    [tripId, me, mutate],
   );
 
-  return { ...data, loading, error, refresh, setDay };
+  return {
+    ...(data ?? EMPTY),
+    loading,
+    error: actionError ?? (loadError ? "Couldn't load everyone's days. Check your connection and try again." : null),
+    refresh,
+    revalidate,
+    setDay,
+  };
 }

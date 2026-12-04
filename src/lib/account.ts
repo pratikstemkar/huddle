@@ -78,12 +78,17 @@ export async function deleteMyAccount() {
     const { data: auth } = await supabase.auth.getSession();
     const me = auth.session?.user.id;
     if (me) await removeMyAlbumFiles(me);
-    for (const t of (data as TripOutcome[] | null) ?? []) {
-      if (t.outcome === 'deleted') {
-        await removeTripPhotos(t.trip_id);
-        deleteLocalTrip(t.trip_id);
-      }
-    }
+    // Trips are independent, so remove their photos side by side. Wait for every one to finish either way,
+    // then fail if any did, so nothing is still running when the error is shown and the account stays.
+    const results = await Promise.allSettled(
+      ((data as TripOutcome[] | null) ?? [])
+        .filter((t) => t.outcome === 'deleted')
+        .map(async (t) => {
+          await removeTripPhotos(t.trip_id);
+          deleteLocalTrip(t.trip_id);
+        }),
+    );
+    if (results.some((r) => r.status === 'rejected')) throw new Error(DELETE_FAILED);
   } catch {
     throw new Error(DELETE_FAILED);
   }

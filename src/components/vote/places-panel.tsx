@@ -44,13 +44,13 @@ export function placesPipLine(trip: TripDetail, list: Destination[], me: string 
 
 export function PlacesPanel({ trip, me, header }: Props) {
   const d = useDestinations(trip.id, me);
-  const refreshDestinations = d.refresh;
+  const { refresh: refreshDestinations, revalidate: revalidateDestinations } = d;
   const locked = trip.status === 'locked';
 
   useFocusEffect(
     useCallback(() => {
-      refreshDestinations();
-    }, [refreshDestinations]),
+      revalidateDestinations();
+    }, [revalidateDestinations]),
   );
 
   // The trip itself stays fresh from the trip layout; only this panel's own data is watched here.

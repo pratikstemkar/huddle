@@ -9,8 +9,8 @@ jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(), setStringAsync: 
 let mockSession: unknown = null;
 jest.mock('@/lib/auth', () => ({ ...jest.requireActual('@/lib/auth'), useAuth: () => ({ session: mockSession }) }));
 
-let mockGroups: { groups: GroupCard[]; loading: boolean; refresh: jest.Mock };
-let mockGroup: { group: GroupDetail | null; refresh: jest.Mock };
+let mockGroups: { groups: GroupCard[]; loading: boolean; refresh: jest.Mock; revalidate: jest.Mock };
+let mockGroup: { group: GroupDetail | null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/groups', () => ({
   ...jest.requireActual('@/lib/groups'),
   useGroups: () => mockGroups,
@@ -28,7 +28,7 @@ const card = (id: string, name: string): GroupCard => ({ id, name, color: 'iris'
 
 beforeEach(() => {
   mockSession = sessionFor('u1', 'Aarav Shah');
-  mockGroups = { groups: [card('g1', 'College gang'), card('g2', 'Flatmates')], loading: false, refresh: jest.fn() };
+  mockGroups = { groups: [card('g1', 'College gang'), card('g2', 'Flatmates')], loading: false, refresh: jest.fn(), revalidate: jest.fn() };
   mockGroup = {
     group: {
       id: 'g1',
@@ -46,6 +46,7 @@ beforeEach(() => {
       myRole: 'admin',
     },
     refresh: jest.fn(),
+    revalidate: jest.fn(),
   };
   createHangout.mockReset().mockResolvedValue('h1');
   Clipboard.getStringAsync.mockReset();

@@ -1,7 +1,6 @@
-import { useCallback, useState } from 'react';
-
 import { toTripColor } from '@/theme/tokens';
 import type { GroupPerson } from './groups';
+import { invalidate, useSharedQuery } from './query-cache';
 import { supabase } from './supabase';
 
 export type HangoutKind = 'dinner' | 'coffee' | 'movie' | 'drinks' | 'games' | 'out';
@@ -239,6 +238,11 @@ function friendly(error: { message: string } | null, fallback: string): Error {
   return new Error(fallback);
 }
 
+/** Something about a hangout changed (an answer, the time, who's in): every cached copy of it, and the lists, are out of date. */
+function hangoutsChanged() {
+  invalidate('hangout');
+}
+
 /** Creates a hangout and invites the chosen group members. Returns its id. */
 export async function createHangout(h: NewHangout): Promise<string> {
   const { data, error } = await supabase.rpc('create_hangout', {
@@ -254,6 +258,7 @@ export async function createHangout(h: NewHangout): Promise<string> {
     user_ids: h.userIds,
   });
   if (error) throw friendly(error, "Couldn't create the hangout. Check your connection and try again.");
+  hangoutsChanged();
   return data as string;
 }
 
@@ -261,16 +266,19 @@ export async function createHangout(h: NewHangout): Promise<string> {
 export async function answerHangout(slotId: string, answer: Answer | null) {
   const { error } = await supabase.rpc('answer_hangout', { s: slotId, a: answer });
   if (error) throw friendly(error, "Couldn't save your answer. Check your connection and try again.");
+  hangoutsChanged();
 }
 
 export async function lockHangout(hangoutId: string, slotId: string) {
   const { error } = await supabase.rpc('lock_hangout', { h: hangoutId, s: slotId });
   if (error) throw friendly(error, "Couldn't lock the time. Check your connection and try again.");
+  hangoutsChanged();
 }
 
 export async function cancelHangout(hangoutId: string) {
   const { error } = await supabase.rpc('cancel_hangout', { h: hangoutId });
   if (error) throw friendly(error, "Couldn't cancel the hangout. Check your connection and try again.");
+  hangoutsChanged();
 }
 
 // ---- Reading --------------------------------------------------------------------------------------------------
@@ -312,50 +320,43 @@ function person(user_id: string, p: ProfileEmbed): GroupPerson {
   };
 }
 
-/** One hangout with its people, times and answers. `hangout` is null when it's missing or I'm not in it. */
+/**
+ * One hangout with its people, times and answers. `hangout` is null when it's missing or I'm not in it. Shared and
+ * cached; nothing loads until a caller runs `revalidate()` (fetches only when over 30s old) or `refresh()`.
+ */
 export function useHangout(id: string | undefined) {
-  const [hangout, setHangout] = useState<HangoutDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!id || !UUID.test(id)) {
-      setHangout(null);
-      setLoading(false);
-      return;
-    }
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<HangoutDetail | null>(id && UUID.test(id) ? `hangout:${id}` : null, async () => {
     // The answers come embedded in the slots, so the whole page is one round trip.
     const [hRes, mRes, sRes] = await Promise.all([
-      supabase.from('hangouts').select(HANGOUT_COLUMNS).eq('id', id).maybeSingle(),
-      supabase.from('hangout_members').select('user_id, profiles(display_name, avatar_url, avatar_color)').eq('hangout_id', id).order('created_at'),
-      supabase.from('hangout_slots').select('id, starts_at, ends_at, hangout_answers(user_id, answer)').eq('hangout_id', id).order('starts_at'),
+      supabase.from('hangouts').select(HANGOUT_COLUMNS).eq('id', id!).maybeSingle(),
+      supabase.from('hangout_members').select('user_id, profiles(display_name, avatar_url, avatar_color)').eq('hangout_id', id!).order('created_at'),
+      supabase.from('hangout_slots').select('id, starts_at, ends_at, hangout_answers(user_id, answer)').eq('hangout_id', id!).order('starts_at'),
     ]);
     const failed = hRes.error ?? mRes.error ?? sRes.error;
-    setError(failed ? "Couldn't load the hangout. Check your connection and try again." : null);
-    if (!failed) {
-      const row = hRes.data as unknown as HangoutRow | null;
-      if (!row) {
-        setHangout(null);
-      } else {
-        const members = ((mRes.data ?? []) as unknown as MemberRow[]).map((m) => person(m.user_id, m.profiles));
-        const slotRows = (sRes.data ?? []) as unknown as SlotRow[];
-        const { groups, ...rest } = row;
-        setHangout({
-          ...rest,
-          group_name: groups?.name ?? null,
-          organiser: members.find((m) => m.user_id === row.created_by)?.display_name ?? 'Someone',
-          members,
-          slots: slotRows.map(({ hangout_answers, ...slot }) => ({
-            ...slot,
-            answers: (hangout_answers ?? []).map((a) => ({ user_id: a.user_id, answer: a.answer })),
-          })),
-        });
-      }
-    }
-    setLoading(false);
-  }, [id]);
-
-  return { hangout, loading, error, refresh };
+    if (failed) throw failed;
+    const row = hRes.data as unknown as HangoutRow | null;
+    if (!row) return null;
+    const members = ((mRes.data ?? []) as unknown as MemberRow[]).map((m) => person(m.user_id, m.profiles));
+    const slotRows = (sRes.data ?? []) as unknown as SlotRow[];
+    const { groups, ...rest } = row;
+    return {
+      ...rest,
+      group_name: groups?.name ?? null,
+      organiser: members.find((m) => m.user_id === row.created_by)?.display_name ?? 'Someone',
+      members,
+      slots: slotRows.map(({ hangout_answers, ...slot }) => ({
+        ...slot,
+        answers: (hangout_answers ?? []).map((a) => ({ user_id: a.user_id, answer: a.answer })),
+      })),
+    };
+  });
+  return {
+    hangout: data ?? null,
+    loading,
+    error: error ? "Couldn't load the hangout. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
 }
 
 /** A hangout on a list: what the Groups tab and a group's page show. */
@@ -389,33 +390,34 @@ type ListRow = {
   created_at: string;
 };
 
-/** Hangouts I'm part of, newest first. Callers trigger `refresh`. */
+const NO_HANGOUTS: HangoutListItem[] = [];
+
+/** Hangouts I'm part of, newest first. Shared and cached; callers trigger `refresh` (or `revalidate` when it can wait). */
 export function useMyHangouts() {
-  const [hangouts, setHangouts] = useState<HangoutListItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = useCallback(async () => {
+  const { data, error, refresh, revalidate } = useSharedQuery<HangoutListItem[]>('hangouts:mine', async () => {
     const { data, error } = await supabase.rpc('my_hangouts');
-    setError(error ? "Couldn't load your hangouts. Check your connection and try again." : null);
-    if (!error) {
-      setHangouts(
-        ((data ?? []) as ListRow[]).map((r) => ({
-          id: r.hangout_id,
-          name: r.name,
-          kind: r.kind,
-          mode: r.mode,
-          status: r.status,
-          group_id: r.group_id,
-          group_name: r.group_name,
-          from: r.from_name,
-          organiser: r.organiser,
-          answered: r.answered,
-          starts_at: r.starts_at,
-          created_at: r.created_at,
-        })),
-      );
-    }
-  }, []);
-  return { hangouts, error, refresh };
+    if (error) throw error;
+    return ((data ?? []) as ListRow[]).map((r) => ({
+      id: r.hangout_id,
+      name: r.name,
+      kind: r.kind,
+      mode: r.mode,
+      status: r.status,
+      group_id: r.group_id,
+      group_name: r.group_name,
+      from: r.from_name,
+      organiser: r.organiser,
+      answered: r.answered,
+      starts_at: r.starts_at,
+      created_at: r.created_at,
+    }));
+  });
+  return {
+    hangouts: data ?? NO_HANGOUTS,
+    error: error ? "Couldn't load your hangouts. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
 }
 
 /** Open hangouts waiting on my answer: someone else's, and I haven't answered anything yet. */

@@ -17,7 +17,7 @@ jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ session: mockSession, signOut: mockSignOut }),
 }));
 
-let mockState: { profile: unknown; loading: boolean; error: null; refresh: jest.Mock };
+let mockState: { profile: unknown; loading: boolean; error: null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/profile', () => ({
   ...jest.requireActual('@/lib/profile'),
   useMyProfile: () => mockState,
@@ -32,14 +32,14 @@ const me = { id: 'u1', display_name: 'Aarav Shah', avatar_url: null, avatar_colo
 describe('Profile', () => {
   beforeEach(() => {
     mockSession = sessionFor('u1', 'Aarav Shah');
-    mockState = { profile: me, loading: false, error: null, refresh: jest.fn() };
+    mockState = { profile: me, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
   });
 
   it('loads on focus and shows a spinner first', async () => {
     mockState = { ...mockState, profile: null, loading: true };
     await render(<ProfileScreen />);
     expect(screen.getByLabelText('Loading your profile')).toBeTruthy();
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
   });
 
   it('shows who I am signed in as and the app version', async () => {
@@ -59,7 +59,9 @@ describe('Profile', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
     expect(updateProfile).toHaveBeenCalledWith('u1', { display_name: 'Aarav', avatar_color: 'blush' });
     expect(await screen.findByText('Saved')).toBeTruthy();
-    expect(mockState.refresh).toHaveBeenCalledTimes(2);
+    // Once on focus (revalidate) and once after saving (refresh).
+    expect(mockState.revalidate).toHaveBeenCalledTimes(1);
+    expect(mockState.refresh).toHaveBeenCalledTimes(1);
     expect(router.back).not.toHaveBeenCalled();
   });
 
