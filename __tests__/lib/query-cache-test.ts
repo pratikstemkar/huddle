@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { clearQueryCache, getQueryData, invalidate, setCacheUser, setQueryData, storageKey, useSharedQuery } from '@/lib/query-cache';
+import { clearQueryCache, getQueryData, invalidate, setCacheUser, setQueryData, STORAGE_PREFIX, storageKey, useSharedQuery } from '@/lib/query-cache';
 
 /** A fetcher whose calls the test settles by hand. */
 function controlled<T>() {
@@ -418,6 +418,18 @@ describe('useSharedQuery', () => {
       const { result } = await renderHook(() => useSharedQuery('k', async () => 'u2 data', { persist: true }));
       await settle();
       expect(result.current.data).toBeUndefined();
+    });
+
+    it('removes saves from before data was filed per user, and keeps the rest', async () => {
+      setCacheUser(null);
+      await AsyncStorage.multiSet([
+        [STORAGE_PREFIX + 'trips:u1', '{}'],
+        [STORAGE_PREFIX + 'u1/trips:u1', '{}'],
+        ['huddle.theme', 'dark'],
+      ]);
+      setCacheUser('u1');
+      await settle();
+      expect([...(await AsyncStorage.getAllKeys())].sort()).toEqual(['huddle.cache.v1.u1/trips:u1', 'huddle.theme']);
     });
 
     it('drops what is in memory when another user signs straight in', async () => {

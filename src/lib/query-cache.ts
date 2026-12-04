@@ -288,6 +288,13 @@ export function setCacheUser(userId: string | null) {
   if (userId === cacheUser) return;
   if (cacheUser && userId) dropMemory();
   cacheUser = userId;
+  if (userId) dropUnfiledSaves().catch(() => {});
+}
+
+/** Saves from builds before data was filed per user (`<prefix><key>`, no `<user>/`): unreadable now, so remove them. */
+async function dropUnfiledSaves() {
+  const old = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(STORAGE_PREFIX) && !k.slice(STORAGE_PREFIX.length).includes('/'));
+  if (old.length) await AsyncStorage.multiRemove(old);
 }
 
 /** Drops everything cached, in memory and on disk. Call it on sign-out so the next user sees none of it. */
