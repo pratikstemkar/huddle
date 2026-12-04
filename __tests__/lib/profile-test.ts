@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { updateProfile, useMyProfile } from '@/lib/profile';
 import { queriesFor, queueResult } from '../../test-utils/supabase-mock';
@@ -24,6 +25,26 @@ describe('useMyProfile', () => {
     await act(() => result.current.refresh());
     await act(() => result.current.refresh());
     expect(result.current.error).toBe("Couldn't load your profile. Check your connection and try again.");
+    expect(result.current.profile).toMatchObject({ display_name: 'A' });
+  });
+
+  it('shows the cached profile at once on another mount and keeps it between launches', async () => {
+    const row = { id: 'me', display_name: 'Aarav', avatar_url: null, avatar_color: 'iris' };
+    queueResult('profiles', { data: row });
+    const first = await renderHook(() => useMyProfile('me'));
+    await act(() => first.result.current.refresh());
+    const second = await renderHook(() => useMyProfile('me'));
+    expect(second.result.current).toMatchObject({ loading: false, profile: row });
+    second.result.current.revalidate();
+    expect(queriesFor('profiles')).toHaveLength(1);
+    await waitFor(async () => expect(await AsyncStorage.getItem('huddle.cache.v1.profile:me')).toContain('Aarav'));
+  });
+
+  it('keeps the last profile when the row comes back empty', async () => {
+    queueResult('profiles', { data: { id: 'me', display_name: 'A' } }, { data: null });
+    const { result } = await renderHook(() => useMyProfile('me'));
+    await act(() => result.current.refresh());
+    await act(() => result.current.refresh());
     expect(result.current.profile).toMatchObject({ display_name: 'A' });
   });
 
@@ -54,5 +75,15 @@ describe('updateProfile', () => {
   it('throws the database error', async () => {
     queueResult('profiles', { error: { message: 'too long' } });
     await expect(updateProfile('me', { display_name: 'R' })).rejects.toEqual({ message: 'too long' });
+  });
+});
+
+describe('updateProfile refreshes what is on screen', () => {
+  it('refetches a mounted profile after saving', async () => {
+    queueResult('profiles', { data: { id: 'me', display_name: 'Old' } }, { data: [{ id: 'me' }] }, { data: { id: 'me', display_name: 'New' } });
+    const { result } = await renderHook(() => useMyProfile('me'));
+    await act(() => result.current.refresh());
+    await act(() => updateProfile('me', { display_name: 'New' }));
+    await waitFor(() => expect(result.current.profile).toMatchObject({ display_name: 'New' }));
   });
 });

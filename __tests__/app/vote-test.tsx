@@ -30,11 +30,12 @@ let mockAv: {
   loading: boolean;
   error: string | null;
   refresh: jest.Mock;
+  revalidate: jest.Mock;
   setDay: jest.Mock;
 };
 jest.mock('@/lib/availability', () => ({ ...jest.requireActual('@/lib/availability'), useAvailability: () => mockAv }));
 
-let mockDest: { list: ReturnType<typeof destination>[]; loading: boolean; error: string | null; refresh: jest.Mock; toggleVote: jest.Mock; remove: jest.Mock };
+let mockDest: { list: ReturnType<typeof destination>[]; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock; toggleVote: jest.Mock; remove: jest.Mock };
 jest.mock('@/lib/destinations', () => ({ ...jest.requireActual('@/lib/destinations'), useDestinations: () => mockDest }));
 
 const { useTripLive } = require('@/lib/realtime') as { useTripLive: jest.Mock };
@@ -70,8 +71,8 @@ beforeEach(() => {
   mockRedirects.length = 0;
   mockSession = sessionFor(ORGANISER);
   mockState = tripState(trip());
-  mockAv = { myDays: new Set(), counts: new Map(), who: new Map(), loading: false, error: null, refresh: jest.fn(), setDay: jest.fn() };
-  mockDest = { list: [], loading: false, error: null, refresh: jest.fn(), toggleVote: jest.fn(), remove: jest.fn() };
+  mockAv = { myDays: new Set(), counts: new Map(), who: new Map(), loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn(), setDay: jest.fn() };
+  mockDest = { list: [], loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn(), toggleVote: jest.fn(), remove: jest.fn() };
 });
 
 afterEach(() => jest.useRealTimers());
@@ -114,7 +115,7 @@ describe('Vote tab', () => {
   ])('explains a missing trip (error %p)', async (error, title, body) => {
     mockState = tripState(null, { error });
     await renderVote();
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
     expect(screen.getByText(title)).toBeTruthy();
     expect(screen.getByText(body)).toBeTruthy();
   });
@@ -131,15 +132,17 @@ describe('Vote tab', () => {
 });
 
 describe('Places panel', () => {
-  it('loads on focus and live-reloads with the trip', async () => {
+  it('loads on focus and live-reloads its places (the trip layout keeps the trip itself live)', async () => {
     await renderVote();
-    expect(mockState.refresh).toHaveBeenCalled();
-    expect(mockDest.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
+    expect(mockDest.revalidate).toHaveBeenCalled();
+    expect(mockDest.refresh).not.toHaveBeenCalled();
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockDest.refresh, ['destinations', 'votes', 'trip_members']);
     mockDest.refresh.mockClear();
     mockState.refresh.mockClear();
     useTripLive.mock.calls[0][1]();
     expect(mockDest.refresh).toHaveBeenCalled();
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.refresh).not.toHaveBeenCalled();
   });
 
   it('shows Pip while the places load', async () => {
@@ -223,15 +226,17 @@ describe('Places panel', () => {
 });
 
 describe('Dates panel', () => {
-  it('loads on focus and live-reloads with the trip', async () => {
+  it('loads on focus and live-reloads its days (the trip layout keeps the trip itself live)', async () => {
     await renderVote('dates');
-    expect(mockState.refresh).toHaveBeenCalled();
-    expect(mockAv.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
+    expect(mockAv.revalidate).toHaveBeenCalled();
+    expect(mockAv.refresh).not.toHaveBeenCalled();
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockAv.refresh, ['availability', 'day_counts', 'trips']);
     mockState.refresh.mockClear();
     mockAv.refresh.mockClear();
     useTripLive.mock.calls[0][1]();
-    expect(mockState.refresh).toHaveBeenCalled();
     expect(mockAv.refresh).toHaveBeenCalled();
+    expect(mockState.refresh).not.toHaveBeenCalled();
   });
 
   it('shows Pip while the days load', async () => {

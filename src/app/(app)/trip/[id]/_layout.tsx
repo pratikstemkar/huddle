@@ -1,8 +1,13 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect } from 'react';
 
 import { TripIdProvider } from '@/components/nav/trip-id';
 import { useTour } from '@/components/tour/tour';
 import { useAskForPush } from '@/components/use-ask-for-push';
+import { useAuth } from '@/lib/auth';
+import { invalidate, TRIPS_KEY } from '@/lib/query-cache';
+import { useTripLive } from '@/lib/realtime';
+import { useTrip } from '@/lib/trips';
 import { useTheme } from '@/theme/use-theme';
 
 const SHEETS: { name: string; detents: number[] }[] = [
@@ -30,6 +35,24 @@ export default function TripLayout() {
   // The first time, the trip tour goes first so the ask doesn't land on top of it.
   const tour = useTour();
   useAskForPush(tour.seen?.trip === true && !tour.active);
+
+  // The trip's own data (members, places, votes, days) is loaded and kept live once, here. Every screen and
+  // panel of the trip reads the same cached copy through `useTrip` and only revalidates it when focused.
+  const { session } = useAuth();
+  const { refresh, revalidate } = useTrip(id, session?.user.id);
+  useFocusEffect(
+    useCallback(() => {
+      revalidate();
+    }, [revalidate]),
+  );
+  // The home cards (chips, member counts) summarise this trip, so they're out of date after anything here.
+  // They reload when home is next focused, and not before.
+  const reload = useCallback(() => {
+    refresh();
+    invalidate(TRIPS_KEY, { refetch: false });
+  }, [refresh]);
+  useTripLive(id, reload, ['trips', 'trip_members', 'destinations', 'votes', 'day_counts', 'availability']);
+  useEffect(() => () => invalidate(TRIPS_KEY, { refetch: false }), []);
 
   return (
     <TripIdProvider id={id}>

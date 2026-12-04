@@ -2,7 +2,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import { AppState, Platform } from 'react-native';
 
 import { useTripLive } from '@/lib/realtime';
+import { setFocused } from '../../test-utils/expo-router-mock';
 import { channels, supabase } from '../../test-utils/supabase-mock';
+
+jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
 
 const TRIP = 't1';
 
@@ -71,29 +74,53 @@ describe('useTripLive', () => {
     expect(onChange).toHaveBeenCalledTimes(4);
   });
 
-  it('only listens to the tables it is given', async () => {
+  it('only tells a listener about the tables it is given', async () => {
     const onChange = jest.fn();
     await renderHook(() => useTripLive(TRIP, onChange, ['expenses', 'settlements', 'trip_members']));
     const ch = channels[channels.length - 1];
-    const tables = [...new Set(ch.handlers.map((h) => h.filter.table))].sort();
-    expect(tables).toEqual(['expenses', 'settlements', 'trip_members']);
-    expect(ch.handlers.map((h) => `${h.filter.event} ${h.filter.table}`).sort()).toEqual([
-      'DELETE expenses',
-      'DELETE settlements',
-      'DELETE trip_members',
-      'INSERT expenses',
-      'INSERT settlements',
-      'INSERT trip_members',
-      'UPDATE expenses',
-    ]);
+    for (const [event, table, payload] of [
+      ['INSERT', 'votes', {}],
+      ['INSERT', 'destinations', {}],
+      ['UPDATE', 'trips', {}],
+      ['DELETE', 'votes', {}],
+      ['DELETE', 'trips', { id: TRIP }],
+    ] as const) {
+      handler(ch, event, table).cb({ old: payload });
+    }
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    for (const table of ['expenses', 'settlements', 'trip_members']) {
+      handler(ch, 'INSERT', table).cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+    }
+    handler(ch, 'UPDATE', 'expenses').cb({ old: {} });
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(onChange).toHaveBeenCalledTimes(4);
   });
 
   it('watches the trip row itself when asked', async () => {
-    await renderHook(() => useTripLive(TRIP, jest.fn(), ['itinerary_items', 'trips']));
+    const onChange = jest.fn();
+    await renderHook(() => useTripLive(TRIP, onChange, ['itinerary_items', 'trips']));
     const ch = channels[channels.length - 1];
     expect(handler(ch, 'UPDATE', 'trips').filter.filter).toBe('id=eq.t1');
     expect(handler(ch, 'DELETE', 'trips')).toBeTruthy();
-    expect(ch.handlers.some((h) => h.filter.table === 'votes')).toBe(false);
+    handler(ch, 'INSERT', 'votes').cb({ old: {} });
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    handler(ch, 'UPDATE', 'trips').cb({ old: {} });
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't resubscribe when given an equal list of tables", async () => {
@@ -107,10 +134,162 @@ describe('useTripLive', () => {
     expect(supabase.removeChannel).toHaveBeenCalledWith(channels[0]);
   });
 
-  it('gives every subscription its own channel name', async () => {
+  it('names every channel it opens differently', async () => {
+    const first = await setup();
+    await first.unmount();
     await setup();
-    await setup();
+    expect(channels).toHaveLength(2);
     expect(channels[0].name).not.toBe(channels[1].name);
+  });
+
+  describe('sharing the channel', () => {
+    it('opens one channel for every hook on the same trip', async () => {
+      const a = jest.fn();
+      const b = jest.fn();
+      await renderHook(() => useTripLive(TRIP, a));
+      await renderHook(() => useTripLive(TRIP, b, ['votes']));
+      expect(channels).toHaveLength(1);
+      expect(channels[0].subscribe).toHaveBeenCalledTimes(1);
+      expect(appStateSpy).toHaveBeenCalledTimes(1);
+
+      await renderHook(() => useTripLive('t2', jest.fn()));
+      expect(channels).toHaveLength(2);
+    });
+
+    it('removes the channel only when the last hook unmounts', async () => {
+      const first = await renderHook(() => useTripLive(TRIP, jest.fn()));
+      const second = await renderHook(() => useTripLive(TRIP, jest.fn()));
+      await first.unmount();
+      expect(supabase.removeChannel).not.toHaveBeenCalled();
+      expect(removeAppState).not.toHaveBeenCalled();
+      await second.unmount();
+      expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
+      expect(supabase.removeChannel).toHaveBeenCalledWith(channels[0]);
+      expect(removeAppState).toHaveBeenCalledTimes(1);
+
+      // A later subscriber opens a fresh channel.
+      await renderHook(() => useTripLive(TRIP, jest.fn()));
+      expect(channels).toHaveLength(2);
+    });
+
+    it('keeps serving the others when one hook unmounts', async () => {
+      const a = jest.fn();
+      const b = jest.fn();
+      const first = await renderHook(() => useTripLive(TRIP, a));
+      await renderHook(() => useTripLive(TRIP, b));
+      await first.unmount();
+      handler(channels[0], 'INSERT', 'votes').cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(a).not.toHaveBeenCalled();
+      expect(b).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends each event only to the hooks watching that table', async () => {
+      const all = jest.fn();
+      const votesOnly = jest.fn();
+      const money = jest.fn();
+      await renderHook(() => useTripLive(TRIP, all));
+      await renderHook(() => useTripLive(TRIP, votesOnly, ['votes']));
+      await renderHook(() => useTripLive(TRIP, money, ['expenses', 'settlements']));
+      const ch = channels[0];
+
+      handler(ch, 'INSERT', 'votes').cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect([all, votesOnly, money].map((f) => f.mock.calls.length)).toEqual([1, 1, 0]);
+
+      handler(ch, 'INSERT', 'expenses').cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect([all, votesOnly, money].map((f) => f.mock.calls.length)).toEqual([2, 1, 1]);
+    });
+
+    it('debounces each hook on its own', async () => {
+      const a = jest.fn();
+      const b = jest.fn();
+      await renderHook(() => useTripLive(TRIP, a));
+      await renderHook(() => useTripLive(TRIP, b));
+      const ch = channels[0];
+      handler(ch, 'INSERT', 'votes').cb({ old: {} });
+      handler(ch, 'INSERT', 'votes').cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(a).toHaveBeenCalledTimes(1);
+      expect(b).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells every hook after the connection comes back or the app returns', async () => {
+      const a = jest.fn();
+      const b = jest.fn();
+      await renderHook(() => useTripLive(TRIP, a, ['votes']));
+      await renderHook(() => useTripLive(TRIP, b, ['expenses']));
+      const ch = channels[0];
+      ch.status!('CLOSED');
+      ch.status!('SUBSCRIBED');
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      appStateListener!('active');
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect([a, b].map((f) => f.mock.calls.length)).toEqual([2, 2]);
+    });
+  });
+
+  describe('while the screen is not focused', () => {
+    afterEach(() => setFocused(true));
+
+    it('waits for the screen to be shown again, then reloads once', async () => {
+      const onChange = jest.fn();
+      const { rerender } = await renderHook(() => useTripLive(TRIP, onChange));
+      setFocused(false);
+      await rerender({});
+      handler(channels[0], 'INSERT', 'votes').cb({ old: {} });
+      handler(channels[0], 'UPDATE', 'trips').cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(onChange).not.toHaveBeenCalled();
+
+      setFocused(true);
+      await rerender({});
+      expect(onChange).toHaveBeenCalledTimes(1);
+      await rerender({});
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't reload on focus when nothing changed", async () => {
+      const onChange = jest.fn();
+      const { rerender } = await renderHook(() => useTripLive(TRIP, onChange));
+      setFocused(false);
+      await rerender({});
+      setFocused(true);
+      await rerender({});
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('only holds back the hooks on the screen that is hidden', async () => {
+      const hidden = jest.fn();
+      const shown = jest.fn();
+      setFocused(false);
+      const h = await renderHook(() => useTripLive(TRIP, hidden));
+      setFocused(true);
+      await renderHook(() => useTripLive(TRIP, shown));
+      handler(channels[0], 'INSERT', 'votes').cb({ old: {} });
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(hidden).not.toHaveBeenCalled();
+      expect(shown).toHaveBeenCalledTimes(1);
+      await h.rerender({});
+      expect(hidden).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('debounces bursts of changes into one reload', async () => {

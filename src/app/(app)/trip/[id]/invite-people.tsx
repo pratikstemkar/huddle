@@ -23,13 +23,13 @@ export default function InvitePeople() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { groups, loading, refresh: refreshGroups } = useGroups(me);
-  const { trip, refresh: refreshTrip } = useTrip(id, me);
-  const { pending, refresh: refreshPending } = usePendingTripInvites(id);
+  const { groups, loading, revalidate: revalidateGroups } = useGroups(me);
+  const { trip, revalidate: revalidateTrip } = useTrip(id, me);
+  const { pending, revalidate: revalidatePending } = usePendingTripInvites(id);
   // The group chosen by tapping a chip; until then the one the link named, else my first.
   const [picked, setPicked] = useState<string | null>(null);
   const groupId = picked ?? (groups.some((g) => g.id === groupParam) ? (groupParam as string) : (groups[0]?.id ?? null));
-  const { group, refresh: refreshGroup } = useGroup(groupId ?? undefined, me);
+  const { group, revalidate: revalidateGroup } = useGroup(groupId ?? undefined, me);
   // People left out for this trip only, per group.
   const [off, setOff] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
@@ -37,15 +37,15 @@ export default function InvitePeople() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshGroups();
-      refreshTrip();
-      refreshPending();
-    }, [refreshGroups, refreshTrip, refreshPending]),
+      revalidateGroups();
+      revalidateTrip();
+      revalidatePending();
+    }, [revalidateGroups, revalidateTrip, revalidatePending]),
   );
   useFocusEffect(
     useCallback(() => {
-      refreshGroup();
-    }, [refreshGroup]),
+      revalidateGroup();
+    }, [revalidateGroup]),
   );
 
   const inTrip = new Set(trip?.members.map((m) => m.user_id));

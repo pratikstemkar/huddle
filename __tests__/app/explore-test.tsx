@@ -56,9 +56,8 @@ const items = [
 ];
 
 function queuePlan() {
-  queueResult('catalog_itineraries', { data: north });
+  queueResult('catalog_itineraries', { data: { ...north, catalog_destinations: goa } });
   queueResult('catalog_itinerary_items', { data: items });
-  queueResult('catalog_destinations', { data: goa });
 }
 
 const dayLabel = (day: string) => formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -119,8 +118,7 @@ describe('Explore destination', () => {
   it("lists the destination's plans with their highlights and opens one", async () => {
     setParams({ destination: 'goa' });
     queueResult('catalog_destinations', { data: goa });
-    queueResult('catalog_itineraries', { data: [north] });
-    queueResult('catalog_itinerary_items', { data: items });
+    queueResult('catalog_itineraries', { data: [{ ...north, catalog_itinerary_items: items }] });
     await render(<ExploreDestination />);
     expect(await screen.findByText('Beaches, shacks and sunsets.')).toBeTruthy();
     expect(screen.getByText('Photo: alexey turenkov on Unsplash')).toBeTruthy();

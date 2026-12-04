@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
-
 import { addDays, formatDay, nightsBetween, type Day } from './dates';
+import { useSharedQuery } from './query-cache';
+import { invalidateTripData, tripDataKey } from './query-keys';
 import { supabase } from './supabase';
 
 export type PlanItem = {
@@ -142,29 +142,33 @@ export function planErrorMessage(e: unknown): string {
 
 const PLAN_COLUMNS = 'id, trip_id, day, start_time, title, note, created_by, created_at, updated_at';
 
-export function usePlan(tripId?: string) {
-  const [items, setItems] = useState<PlanItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const NO_ITEMS: PlanItem[] = [];
 
-  const refresh = useCallback(async () => {
-    if (!tripId) {
-      setLoading(false);
-      return;
-    }
+/** A trip's plan items. Shared and cached per trip: nothing loads until a caller runs `revalidate()` or `refresh()`. */
+export function usePlan(tripId?: string) {
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<PlanItem[]>(tripId ? tripDataKey(tripId, 'plan') : null, async () => {
     const { data, error } = await supabase
       .from('itinerary_items')
       .select(PLAN_COLUMNS)
-      .eq('trip_id', tripId)
+      .eq('trip_id', tripId!)
       .order('day')
       .order('start_time')
       .order('created_at');
-    setError(error ? "Couldn't load the plan. Check your connection and try again." : null);
-    if (!error) setItems((data ?? []) as PlanItem[]);
-    setLoading(false);
-  }, [tripId]);
+    if (error) throw error;
+    return (data ?? []) as PlanItem[];
+  });
+  return {
+    items: data ?? NO_ITEMS,
+    loading,
+    error: error ? "Couldn't load the plan. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
+}
 
-  return { items, loading, error, refresh };
+/** What changes when the plan does: the Plan screens, and the Trip card's "days planned". */
+function planChanged(tripId: string | null | undefined) {
+  if (tripId) invalidateTripData(tripId, 'plan', 'stats');
 }
 
 function toRow(i: PlanItemInput) {
@@ -182,19 +186,22 @@ export async function addPlanItem(tripId: string, i: PlanItemInput): Promise<str
     .select('id')
     .single();
   if (error) throw error;
+  planChanged(tripId);
   return (data as { id: string }).id;
 }
 
 /** Changes an item (the author or an organiser). Throws 'Not changed' when RLS let nothing through. */
 export async function updatePlanItem(id: string, i: PlanItemInput): Promise<void> {
   const row = toRow(i);
-  const { data, error } = await supabase.from('itinerary_items').update(row).eq('id', id).select('id');
+  const { data, error } = await supabase.from('itinerary_items').update(row).eq('id', id).select('id, trip_id');
   if (error) throw error;
   if (!data?.length) throw new Error('Not changed');
+  planChanged((data[0] as { trip_id?: string }).trip_id);
 }
 
 export async function deletePlanItem(id: string): Promise<void> {
-  const { data, error } = await supabase.from('itinerary_items').delete().eq('id', id).select('id');
+  const { data, error } = await supabase.from('itinerary_items').delete().eq('id', id).select('id, trip_id');
   if (error) throw error;
   if (!data?.length) throw new Error('Not deleted');
+  planChanged((data[0] as { trip_id?: string }).trip_id);
 }

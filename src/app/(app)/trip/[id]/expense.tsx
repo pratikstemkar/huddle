@@ -38,8 +38,8 @@ export default function ExpenseSheet() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { trip, loading: tripLoading, refresh: refreshTrip } = useTrip(id, me);
-  const { expenses, loading: splitLoading, refresh: refreshSplit } = useSplit(expenseId ? id : undefined);
+  const { trip, loading: tripLoading, revalidate: revalidateTrip } = useTrip(id, me);
+  const { expenses, loading: splitLoading, revalidate: revalidateSplit } = useSplit(expenseId ? id : undefined);
 
   // null until the person changes a field, so the defaults (or the expense being edited) show until then.
   const [amountText, setAmountText] = useState<string | null>(null);
@@ -53,9 +53,9 @@ export default function ExpenseSheet() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshTrip();
-      refreshSplit();
-    }, [refreshTrip, refreshSplit]),
+      revalidateTrip();
+      revalidateSplit();
+    }, [revalidateTrip, revalidateSplit]),
   );
 
   const editing = expenses.find((e) => e.id === expenseId) ?? null;

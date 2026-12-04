@@ -1,5 +1,7 @@
 // Shared test setup: no test talks to a real Supabase project or native module.
 
+import { clearQueryCache } from './src/lib/query-cache';
+import { clearSignedPhotoCache } from './src/lib/signed-url-cache';
 import { resetRouterMock } from './test-utils/expo-router-mock';
 import { resetNotificationMocks } from './test-utils/notifications-mock';
 import { resetPhotoMocks } from './test-utils/photo-mocks';
@@ -43,8 +45,12 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 // Reanimated runs its web implementation in tests (see the jest `resolver` in package.json).
 require('react-native-reanimated').setUpTests();
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // The shared data cache is module-level; every test starts with it empty (memory and AsyncStorage).
+  await clearQueryCache();
+  // Signed photo links are cached for the session; every test starts without them.
+  clearSignedPhotoCache();
   resetSupabaseMock();
   resetRouterMock();
   resetPhotoMocks();

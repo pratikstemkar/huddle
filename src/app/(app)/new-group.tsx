@@ -16,7 +16,7 @@ import { createGroup, MAX_GROUP_NAME, useKnownPeople } from '@/lib/groups';
 import { space, type TripColor } from '@/theme/tokens';
 
 export default function NewGroup() {
-  const { people, loading, error: peopleError, refresh } = useKnownPeople();
+  const { people, loading, error: peopleError, revalidate } = useKnownPeople();
   const [name, setName] = useState('');
   const [color, setColor] = useState<TripColor>('iris');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -25,8 +25,8 @@ export default function NewGroup() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
 
   const toggle = (id: string) =>

@@ -21,18 +21,18 @@ import { space } from '@/theme/tokens';
 export default function Groups() {
   const { session } = useAuth();
   const me = session?.user.id;
-  const { groups, invites, loading, error, refresh } = useGroups(me);
-  const { invites: tripInvites, error: tripError, refresh: refreshTrips } = useMyTripInvites();
-  const { hangouts, error: hangoutError, refresh: refreshHangouts } = useMyHangouts();
+  const { groups, invites, loading, error, refresh, revalidate } = useGroups(me);
+  const { invites: tripInvites, error: tripError, refresh: refreshTrips, revalidate: revalidateTrips } = useMyTripInvites();
+  const { hangouts, error: hangoutError, refresh: refreshHangouts, revalidate: revalidateHangouts } = useMyHangouts();
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-      refreshTrips();
-      refreshHangouts();
-    }, [refresh, refreshTrips, refreshHangouts]),
+      revalidate();
+      revalidateTrips();
+      revalidateHangouts();
+    }, [revalidate, revalidateTrips, revalidateHangouts]),
   );
   useGroupsLive(!!me, () => {
     refresh();

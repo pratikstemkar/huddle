@@ -225,7 +225,7 @@ describe('deleteAlbumPhoto', () => {
     expect(queriesFor('trip_photos')[0].ops).toEqual([
       ['delete', []],
       ['eq', ['id', 'p1']],
-      ['select', ['id']],
+      ['select', ['id, trip_id']],
     ]);
     expect(storageCallsFor('remove')[0]).toMatchObject({ bucket: ALBUM_BUCKET, args: [[`${TRIP}/p1.jpg`, `${TRIP}/p1-thumb.jpg`]] });
   });

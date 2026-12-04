@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { TripColor } from '@/theme/tokens';
 import { addDays, type Day } from './dates';
+import { invalidate, TRIPS_KEY } from './query-cache';
 import { supabase } from './supabase';
 
 /** A destination in the ready-made trips catalog. */
@@ -161,28 +162,17 @@ export function useCatalogDestination(id: string | undefined) {
       setLoading(false);
       return;
     }
+    // The plans' items ride along with the plans, so this is one round trip, not two.
     const [destRes, itRes] = await Promise.all([
       supabase.from('catalog_destinations').select(DESTINATION_COLUMNS).eq('id', id).maybeSingle(),
-      supabase.from('catalog_itineraries').select(ITINERARY_COLUMNS).eq('destination_id', id).order('sort'),
+      supabase.from('catalog_itineraries').select(`${ITINERARY_COLUMNS}, catalog_itinerary_items(${ITEM_COLUMNS})`).eq('destination_id', id).order('sort'),
     ]);
-    let failed = destRes.error ?? itRes.error;
-    const plans = (itRes.data ?? []) as CatalogItinerary[];
-    let items: CatalogItem[] = [];
-    if (!failed && plans.length) {
-      const itemsRes = await supabase
-        .from('catalog_itinerary_items')
-        .select(ITEM_COLUMNS)
-        .in(
-          'itinerary_id',
-          plans.map((p) => p.id),
-        );
-      failed = itemsRes.error;
-      items = (itemsRes.data ?? []) as CatalogItem[];
-    }
+    const failed = destRes.error ?? itRes.error;
+    const plans = (itRes.data ?? []) as unknown as (CatalogItinerary & { catalog_itinerary_items: CatalogItem[] | null })[];
     setError(failed ? LOAD_ERROR : null);
     if (!failed) {
       setDestination((destRes.data as CatalogDestination | null) ?? null);
-      setItineraries(plans.map((p) => ({ ...p, items: items.filter((i) => i.itinerary_id === p.id) })));
+      setItineraries(plans.map(({ catalog_itinerary_items, ...plan }) => ({ ...plan, items: catalog_itinerary_items ?? [] })));
     }
     setLoading(false);
   }, [id]);
@@ -202,22 +192,23 @@ export function useCatalogItinerary(id: string | undefined) {
       setLoading(false);
       return;
     }
+    // The destination rides along with the plan, so this is one round trip, not two.
     const [itRes, itemsRes] = await Promise.all([
-      supabase.from('catalog_itineraries').select(ITINERARY_COLUMNS).eq('id', id).maybeSingle(),
+      supabase.from('catalog_itineraries').select(`${ITINERARY_COLUMNS}, catalog_destinations(${DESTINATION_COLUMNS})`).eq('id', id).maybeSingle(),
       supabase.from('catalog_itinerary_items').select(ITEM_COLUMNS).eq('itinerary_id', id),
     ]);
-    let failed = itRes.error ?? itemsRes.error;
-    const plan = (itRes.data as CatalogItinerary | null) ?? null;
-    let dest: CatalogDestination | null = null;
-    if (!failed && plan) {
-      const destRes = await supabase.from('catalog_destinations').select(DESTINATION_COLUMNS).eq('id', plan.destination_id).maybeSingle();
-      failed = destRes.error;
-      dest = (destRes.data as CatalogDestination | null) ?? null;
-    }
+    const failed = itRes.error ?? itemsRes.error;
+    const row = itRes.data as unknown as (CatalogItinerary & { catalog_destinations: CatalogDestination | null }) | null;
     setError(failed ? LOAD_ERROR : null);
     if (!failed) {
-      setItinerary(plan ? { ...plan, items: (itemsRes.data ?? []) as CatalogItem[] } : null);
-      setDestination(dest);
+      if (row) {
+        const { catalog_destinations, ...plan } = row;
+        setItinerary({ ...plan, items: (itemsRes.data ?? []) as CatalogItem[] });
+        setDestination(catalog_destinations ?? null);
+      } else {
+        setItinerary(null);
+        setDestination(null);
+      }
     }
     setLoading(false);
   }, [id]);
@@ -250,6 +241,7 @@ export async function createTripFromTemplate({ itineraryId, name, color, start, 
     if (/not in that group/i.test(error.message)) throw new Error("You're not in that group any more.");
     throw new Error("Couldn't create the trip. Check your connection and try again.");
   }
+  invalidate(TRIPS_KEY, { refetch: false });
   return data as string;
 }
 

@@ -10,6 +10,8 @@ import { posthog } from '@/config/posthog';
 import { DEV_PASSWORD, devAuthEnabled } from './dev-auth';
 import { unregisterPush } from './notifications';
 import { exchangeOAuthCode, OAUTH_CALLBACK_PATH, oauthCode } from './oauth-callback';
+import { clearQueryCache } from './query-cache';
+import { clearSignedPhotoCache } from './signed-url-cache';
 import { supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -121,6 +123,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         posthog?.reset();
         identifiedUserId.current = null;
+        // Whoever signs in next on this device must never see this user's cached trips.
+        clearQueryCache();
+        clearSignedPhotoCache();
       } else if (next) {
         identifyOnce(next);
       }

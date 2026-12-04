@@ -15,7 +15,7 @@ jest.mock('@/lib/trips', () => ({ useTrip: () => mockState }));
 let mockItems: PlanItem[] = [];
 jest.mock('@/lib/itinerary', () => ({
   ...jest.requireActual('@/lib/itinerary'),
-  usePlan: () => ({ items: mockItems, loading: false, error: null, refresh: jest.fn() }),
+  usePlan: () => ({ items: mockItems, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() }),
   addPlanItem: jest.fn(),
   updatePlanItem: jest.fn(),
   deletePlanItem: jest.fn(),

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { toTripColor, type TripColor } from '@/theme/tokens';
+import { invalidate, useSharedQuery } from './query-cache';
 import { supabase } from './supabase';
 import { appLink } from './trips';
 
@@ -112,50 +113,66 @@ function friendly(error: { message: string } | null, fallback: string): Error {
   return new Error(fallback);
 }
 
+/**
+ * Something about my groups changed (who's in one, its name, an invite). Every cached view of them is out of date,
+ * and so is who I can invite and the hangouts that name a group; the ones on screen fetch again right away.
+ */
+function groupsChanged() {
+  for (const prefix of ['groups:', 'group:', 'people:', 'hangout']) invalidate(prefix);
+}
+
 /** Creates a group (I become its admin) and invites the people I picked. Returns the group id. */
 export async function createGroup(name: string, color: TripColor, userIds: string[]): Promise<string> {
   const { data, error } = await supabase.rpc('create_group', { group_name: name, group_color: color, user_ids: userIds });
   if (error) throw friendly(error, "Couldn't create the group. Check your connection and try again.");
+  groupsChanged();
   return data as string;
 }
 
 export async function inviteToGroup(groupId: string, userIds: string[]) {
   const { error } = await supabase.rpc('invite_to_group', { g: groupId, user_ids: userIds });
   if (error) throw friendly(error, "Couldn't send the invite. Check your connection and try again.");
+  groupsChanged();
 }
 
 export async function acceptGroupInvite(groupId: string) {
   const { error } = await supabase.rpc('accept_group_invite', { g: groupId });
   if (error) throw friendly(error, "Couldn't join the group. Check your connection and try again.");
+  groupsChanged();
 }
 
 /** Declines my own invite, or (as an admin) cancels someone else's. */
 export async function removeGroupInvite(groupId: string, userId: string) {
   const { error } = await supabase.from('group_invites').delete().eq('group_id', groupId).eq('user_id', userId);
   if (error) throw friendly(error, "Couldn't remove the invite. Check your connection and try again.");
+  groupsChanged();
 }
 
 /** Joins a group with its invite code (the join link) and returns the group id. */
 export async function joinGroup(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('join_group', { code });
   if (error) throw friendly(error, "Couldn't join the group. Check your connection and try again.");
+  groupsChanged();
   return data as string;
 }
 
 export async function updateGroup(id: string, patch: Partial<{ name: string; color: TripColor }>) {
   const { error } = await supabase.from('groups').update(patch).eq('id', id);
   if (error) throw friendly(error, "Couldn't save the group. Check your connection and try again.");
+  groupsChanged();
 }
 
 export async function setGroupRole(groupId: string, userId: string, role: GroupRole) {
   const { error } = await supabase.from('group_members').update({ role }).eq('group_id', groupId).eq('user_id', userId);
   if (error) throw friendly(error, "Couldn't change their role. Check your connection and try again.");
+  groupsChanged();
 }
 
 /** Removes a member (admins), or leaves the group when `userId` is me. */
 export async function removeGroupMember(groupId: string, userId: string) {
   const { error } = await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId);
   if (error) throw friendly(error, "Couldn't do that. Check your connection and try again.");
+  groupsChanged();
 }
 
 export type GroupInvitePreview = { name: string; color: TripColor; members: number };
@@ -172,23 +189,25 @@ type SummaryRow = { group_id: string; members: number; trips: number; my_role: G
 type MemberRow = { group_id: string; user_id: string; role: GroupRole; joined_at: string; profiles: ProfileEmbed };
 type InviteRow = { group_id: string; group_name: string; group_color: string; members: number; from_name: string; created_at: string };
 
-/** My groups and the invites waiting on me. Callers trigger `refresh` (e.g. on focus and on live changes). */
-export function useGroups(myId: string | undefined) {
-  const [groups, setGroups] = useState<GroupCard[]>([]);
-  const [invites, setInvites] = useState<GroupInvite[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+type GroupsData = { groups: GroupCard[]; invites: GroupInvite[] };
+const NO_GROUPS: GroupsData = { groups: [], invites: [] };
 
-  const refresh = useCallback(async () => {
-    const [groupsRes, summaryRes, membersRes, inviteRes] = await Promise.all([
-      supabase.from('groups').select(GROUP_COLUMNS).order('created_at', { ascending: false }),
-      supabase.rpc('group_summaries'),
-      supabase.from('group_members').select('group_id, user_id, role, joined_at, profiles(display_name, avatar_url, avatar_color)').order('joined_at'),
-      supabase.rpc('my_group_invites'),
-    ]);
-    const failed = groupsRes.error ?? summaryRes.error ?? membersRes.error ?? inviteRes.error;
-    setError(failed ? "Couldn't load your groups. Check your connection and try again." : null);
-    if (!failed) {
+/**
+ * My groups and the invites waiting on me. Shared and cached per user, and kept between launches. Callers trigger
+ * `refresh` (e.g. on live changes) or `revalidate` (on focus; fetches only when over 30s old).
+ */
+export function useGroups(myId: string | undefined) {
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<GroupsData>(
+    myId ? `groups:${myId}` : null,
+    async () => {
+      const [groupsRes, summaryRes, membersRes, inviteRes] = await Promise.all([
+        supabase.from('groups').select(GROUP_COLUMNS).order('created_at', { ascending: false }),
+        supabase.rpc('group_summaries'),
+        supabase.from('group_members').select('group_id, user_id, role, joined_at, profiles(display_name, avatar_url, avatar_color)').order('joined_at'),
+        supabase.rpc('my_group_invites'),
+      ]);
+      const failed = groupsRes.error ?? summaryRes.error ?? membersRes.error ?? inviteRes.error;
+      if (failed) throw failed;
       const summaries = new Map(((summaryRes.data ?? []) as SummaryRow[]).map((s) => [s.group_id, s]));
       const members = (membersRes.data ?? []) as unknown as MemberRow[];
       const byGroup = new Map<string, MemberRow[]>();
@@ -196,8 +215,8 @@ export function useGroups(myId: string | undefined) {
       const now = Date.now();
       // Only groups I'm in: a group I'm merely invited to is readable too, but belongs under "Waiting on you".
       const mine = ((groupsRes.data ?? []) as Group[]).filter((g) => summaries.has(g.id));
-      setGroups(
-        mine.map((g) => {
+      return {
+        groups: mine.map((g) => {
           const s = summaries.get(g.id)!;
           const rows = byGroup.get(g.id) ?? [];
           const me = rows.find((r) => r.user_id === myId);
@@ -211,9 +230,7 @@ export function useGroups(myId: string | undefined) {
             justJoined: !!me && rows.length > 1 && now - new Date(me.joined_at).getTime() < JUST_JOINED_MS,
           };
         }),
-      );
-      setInvites(
-        ((inviteRes.data ?? []) as InviteRow[]).map((i) => ({
+        invites: ((inviteRes.data ?? []) as InviteRow[]).map((i) => ({
           group_id: i.group_id,
           group_name: i.group_name,
           group_color: toTripColor(i.group_color),
@@ -221,12 +238,19 @@ export function useGroups(myId: string | undefined) {
           from: i.from_name,
           created_at: i.created_at,
         })),
-      );
-    }
-    setLoading(false);
-  }, [myId]);
-
-  return { groups, invites, loading, error, refresh };
+      };
+    },
+    { persist: true },
+  );
+  const { groups, invites } = data ?? NO_GROUPS;
+  return {
+    groups,
+    invites,
+    loading,
+    error: error ? "Couldn't load your groups. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
 }
 
 type DetailMemberRow = { user_id: string; role: GroupRole; joined_at: string; profiles: ProfileEmbed };
@@ -234,28 +258,23 @@ type DetailInviteRow = { user_id: string; created_at: string; profiles: ProfileE
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One group with its members and pending invites. `group` is null when it's missing or I'm not in it. */
+/**
+ * One group with its members and pending invites. `group` is null when it's missing or I'm not in it. Shared and
+ * cached per group and viewer; nothing loads until a caller runs `revalidate()` or `refresh()`.
+ */
 export function useGroup(id: string | undefined, myId: string | undefined) {
-  const [group, setGroup] = useState<GroupDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!id || !UUID.test(id)) {
-      setGroup(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    const [groupRes, membersRes, invitesRes, summaryRes] = await Promise.all([
-      supabase.from('groups').select(GROUP_COLUMNS).eq('id', id).maybeSingle(),
-      supabase.from('group_members').select('user_id, role, joined_at, profiles(display_name, avatar_url, avatar_color)').eq('group_id', id).order('joined_at'),
-      supabase.from('group_invites').select('user_id, created_at, profiles!group_invites_user_id_fkey(display_name, avatar_url, avatar_color)').eq('group_id', id).order('created_at'),
-      supabase.rpc('group_summaries'),
-    ]);
-    const failed = groupRes.error ?? membersRes.error ?? invitesRes.error ?? summaryRes.error;
-    setError(failed ? "Couldn't load this group. Check your connection and try again." : null);
-    if (!failed) {
+  // A malformed id can't match any group; skip the query so Postgres doesn't report it as an error.
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<GroupDetail | null>(
+    id && UUID.test(id) ? `group:${id}:${myId ?? ''}` : null,
+    async () => {
+      const [groupRes, membersRes, invitesRes, summaryRes] = await Promise.all([
+        supabase.from('groups').select(GROUP_COLUMNS).eq('id', id!).maybeSingle(),
+        supabase.from('group_members').select('user_id, role, joined_at, profiles(display_name, avatar_url, avatar_color)').eq('group_id', id!).order('joined_at'),
+        supabase.from('group_invites').select('user_id, created_at, profiles!group_invites_user_id_fkey(display_name, avatar_url, avatar_color)').eq('group_id', id!).order('created_at'),
+        supabase.rpc('group_summaries'),
+      ]);
+      const failed = groupRes.error ?? membersRes.error ?? invitesRes.error ?? summaryRes.error;
+      if (failed) throw failed;
       const members = ((membersRes.data ?? []) as unknown as DetailMemberRow[]).map((m) => ({
         ...person(m.user_id, m.profiles),
         role: m.role,
@@ -265,59 +284,61 @@ export function useGroup(id: string | undefined, myId: string | undefined) {
       members.sort((a, b) => Number(b.role === 'admin') - Number(a.role === 'admin'));
       const mine = members.find((m) => m.user_id === myId);
       const summary = ((summaryRes.data ?? []) as SummaryRow[]).find((s) => s.group_id === id);
-      if (!groupRes.data || !mine) {
-        // Missing, or RLS hid it, or I only hold an invite.
-        setGroup(null);
-      } else {
-        setGroup({
-          ...(groupRes.data as Group),
-          color: toTripColor((groupRes.data as Group).color),
-          members,
-          pending: ((invitesRes.data ?? []) as unknown as DetailInviteRow[]).map((i) => ({ ...person(i.user_id, i.profiles), invited_at: i.created_at })),
-          trips: Number(summary?.trips ?? 0),
-          myRole: mine.role,
-        });
-      }
-    }
-    setLoading(false);
-  }, [id, myId]);
-
-  return { group, loading, error, refresh };
+      // Missing, or RLS hid it, or I only hold an invite.
+      if (!groupRes.data || !mine) return null;
+      return {
+        ...(groupRes.data as Group),
+        color: toTripColor((groupRes.data as Group).color),
+        members,
+        pending: ((invitesRes.data ?? []) as unknown as DetailInviteRow[]).map((i) => ({ ...person(i.user_id, i.profiles), invited_at: i.created_at })),
+        trips: Number(summary?.trips ?? 0),
+        myRole: mine.role,
+      };
+    },
+  );
+  return {
+    group: data ?? null,
+    loading,
+    error: error ? "Couldn't load this group. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
 }
 
 type KnownRow = { user_id: string; display_name: string; avatar_url: string | null; avatar_color: string | null; source: string | null };
 
-/** People I already share a trip or group with: the only people I can invite. */
+const NO_PEOPLE: KnownPerson[] = [];
+
+/** People I already share a trip or group with: the only people I can invite. Shared and cached. */
 export function useKnownPeople() {
-  const [people, setPeople] = useState<KnownPerson[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<KnownPerson[]>('people:known', async () => {
     const { data, error } = await supabase.rpc('known_people');
-    setError(error ? "Couldn't load your people. Check your connection and try again." : null);
-    if (!error) {
-      setPeople(
-        ((data ?? []) as KnownRow[]).map((r) => ({
-          user_id: r.user_id,
-          display_name: r.display_name,
-          avatar_url: r.avatar_url,
-          avatar_color: r.avatar_color ? toTripColor(r.avatar_color) : null,
-          source: r.source,
-        })),
-      );
-    }
-    setLoading(false);
-  }, []);
-
-  return { people, loading, error, refresh };
+    if (error) throw error;
+    return ((data ?? []) as KnownRow[]).map((r) => ({
+      user_id: r.user_id,
+      display_name: r.display_name,
+      avatar_url: r.avatar_url,
+      avatar_color: r.avatar_color ? toTripColor(r.avatar_color) : null,
+      source: r.source,
+    }));
+  });
+  return {
+    people: data ?? NO_PEOPLE,
+    loading,
+    error: error ? "Couldn't load your people. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
 }
 
-/** How many invites (to groups and to trips) are waiting on me, for the tab badge. */
-export function useGroupInviteCount(myId: string | undefined, refreshKey?: string) {
+/**
+ * How many invites (to groups and to trips) are waiting on me, for the tab badge. Counts when `myId` is known,
+ * whenever `refreshKey` changes, and when `enabled` turns back on (pass false while the screen is hidden).
+ */
+export function useGroupInviteCount(myId: string | undefined, refreshKey?: string, enabled = true) {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    if (!myId) return;
+    if (!myId || !enabled) return;
     let live = true;
     const head = (table: 'group_invites' | 'trip_invites') =>
       supabase.from(table).select('user_id', { count: 'exact', head: true }).eq('user_id', myId);
@@ -327,7 +348,7 @@ export function useGroupInviteCount(myId: string | undefined, refreshKey?: strin
     return () => {
       live = false;
     };
-  }, [myId, refreshKey]);
+  }, [myId, refreshKey, enabled]);
   return myId ? count : 0;
 }
 

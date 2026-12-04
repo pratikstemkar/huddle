@@ -164,27 +164,29 @@ export default function TripScreen() {
   const id = useTripId();
   const { session } = useAuth();
   const me = session?.user.id;
-  const { trip, loading, error, refresh } = useTrip(id, me);
-  const { stats, refresh: refreshStats } = useTripStats(id);
+  const { trip, loading, error, refresh, revalidate } = useTrip(id, me);
+  const { stats, refresh: refreshStats, revalidate: revalidateStats } = useTripStats(id);
   const split = useSplit(id, me);
-  const refreshSplit = split.refresh;
+  const { refresh: refreshSplit, revalidate: revalidateSplit } = split;
   const { colors } = useTheme();
   const { share } = useShareOrCopy();
   const toast = useToast();
 
-  const reload = useCallback(() => {
-    refresh();
+  const reloadExtras = useCallback(() => {
     refreshStats();
     refreshSplit();
-  }, [refresh, refreshStats, refreshSplit]);
+  }, [refreshStats, refreshSplit]);
 
   useFocusEffect(
     useCallback(() => {
-      reload();
-    }, [reload]),
+      revalidate();
+      revalidateStats();
+      revalidateSplit();
+    }, [revalidate, revalidateStats, revalidateSplit]),
   );
 
-  useTripLive(id, reload);
+  // The trip itself stays fresh from the trip layout; only the stats and the split are watched here.
+  useTripLive(id, reloadExtras);
 
   // If the trip disappears while you're looking at it (the organiser deleted it), go back to your trips.
   const hadTrip = useRef(false);
@@ -260,7 +262,7 @@ export default function TripScreen() {
 
   if (!trip) {
     return (
-      <Screen withNav footer={<Button label={error ? 'Try again' : 'Back to your trips'} onPress={error ? reload : goBack} />}>
+      <Screen withNav footer={<Button label={error ? 'Try again' : 'Back to your trips'} onPress={error ? refresh : goBack} />}>
         <View style={styles.header}>
           <IconButton icon="back" accessibilityLabel="Back to your trips" onPress={goBack} />
         </View>

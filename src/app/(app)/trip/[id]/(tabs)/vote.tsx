@@ -24,13 +24,13 @@ export default function VoteTab() {
   const { seg: segParam } = useLocalSearchParams<{ seg?: string }>();
   const { session } = useAuth();
   const me = session?.user.id;
-  const { trip, loading, error, refresh } = useTrip(id, me);
+  const { trip, loading, error, revalidate } = useTrip(id, me);
   const [seg, setSeg] = useState<Seg>(() => toSeg(segParam));
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
 
   // A link to `vote?seg=dates` switches the segment even when the tab is already open.
@@ -95,9 +95,9 @@ export default function VoteTab() {
         </Text>
       ) : null}
       {seg === 'places' ? (
-        <PlacesPanel trip={trip} me={me} refreshTrip={refresh} header={header} />
+        <PlacesPanel trip={trip} me={me} header={header} />
       ) : (
-        <DatesPanel trip={trip} me={me} refreshTrip={refresh} header={header} />
+        <DatesPanel trip={trip} me={me} header={header} />
       )}
     </Screen>
   );

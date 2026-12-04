@@ -39,15 +39,15 @@ export default function PlanItemSheet() {
   const { session } = useAuth();
   const myId = session?.user.id;
   const { colors } = useTheme();
-  const { trip, loading: tripLoading, refresh: refreshTrip } = useTrip(id, myId);
+  const { trip, loading: tripLoading, revalidate: revalidateTrip } = useTrip(id, myId);
   const plan = usePlan(id);
-  const refreshPlan = plan.refresh;
+  const revalidatePlan = plan.revalidate;
 
   useFocusEffect(
     useCallback(() => {
-      refreshTrip();
-      refreshPlan();
-    }, [refreshTrip, refreshPlan]),
+      revalidateTrip();
+      revalidatePlan();
+    }, [revalidateTrip, revalidatePlan]),
   );
 
   const editing = !!itemId;

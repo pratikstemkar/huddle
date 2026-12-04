@@ -43,9 +43,9 @@ export default function TripSettings() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { trip, loading, refresh } = useTrip(id, me);
+  const { trip, loading, refresh, revalidate } = useTrip(id, me);
   const split = useSplit(id, me);
-  const refreshSplit = split.refresh;
+  const { refresh: refreshSplit, revalidate: revalidateSplit } = split;
 
   // null until the organiser types, so live updates to the name never overwrite their edit.
   const [draft, setDraft] = useState<string | null>(null);
@@ -71,17 +71,14 @@ export default function TripSettings() {
   // Whether a new start day takes the day-by-day plan along (on by default).
   const [movePlan, setMovePlan] = useState(true);
 
-  const reload = useCallback(() => {
-    refresh();
-    refreshSplit();
-  }, [refresh, refreshSplit]);
-
   useFocusEffect(
     useCallback(() => {
-      reload();
-    }, [reload]),
+      revalidate();
+      revalidateSplit();
+    }, [revalidate, revalidateSplit]),
   );
-  useTripLive(id, reload);
+  // The trip itself stays fresh from the trip layout; only what this sheet adds is watched here.
+  useTripLive(id, refreshSplit, ['expenses', 'settlements', 'trip_members']);
 
   const close = () => {
     if (router.canGoBack()) router.back();

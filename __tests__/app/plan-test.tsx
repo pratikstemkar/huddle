@@ -16,9 +16,10 @@ jest.mock('@/lib/trips', () => ({ useTrip: () => mockState }));
 
 let mockItems: PlanItem[] = [];
 const mockRefreshPlan = jest.fn();
+const mockRevalidatePlan = jest.fn();
 jest.mock('@/lib/itinerary', () => ({
   ...jest.requireActual('@/lib/itinerary'),
-  usePlan: () => ({ items: mockItems, loading: false, error: null, refresh: mockRefreshPlan }),
+  usePlan: () => ({ items: mockItems, loading: false, error: null, refresh: mockRefreshPlan, revalidate: mockRevalidatePlan }),
 }));
 
 let mockToday = '2027-01-01';
@@ -160,11 +161,13 @@ describe('Plan tab', () => {
     expect(screen.getByText(/Day 3, 4 and 4 more are wide open\./)).toBeTruthy();
   });
 
-  it('listens for plan, trip and member changes', async () => {
+  it('revalidates the trip on focus and listens for plan changes', async () => {
     await render(<PlanTab />);
-    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, expect.any(Function), ['itinerary_items', 'trips', 'trip_members']);
+    expect(mockState.revalidate).toHaveBeenCalled();
+    expect(mockRevalidatePlan).toHaveBeenCalled();
+    expect(mockRefreshPlan).not.toHaveBeenCalled();
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockRefreshPlan, ['itinerary_items', 'trips', 'trip_members']);
     useTripLive.mock.lastCall[1]();
-    expect(mockState.refresh).toHaveBeenCalled();
     expect(mockRefreshPlan).toHaveBeenCalled();
   });
 });

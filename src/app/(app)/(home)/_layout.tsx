@@ -1,4 +1,4 @@
-import { router, usePathname } from 'expo-router';
+import { router, useIsFocused, usePathname } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { TabList, Tabs, TabTrigger } from 'expo-router/ui';
 import { StyleSheet } from 'react-native';
@@ -18,9 +18,11 @@ export default function HomeTabsLayout() {
   const pathname = usePathname();
   const { session } = useAuth();
   const me = session?.user.id;
-  // Recount whenever the tab changes or an invite arrives, so the badge stays honest.
+  // Recount when an invite arrives and when the home tabs come back into view (this layout stays mounted under
+  // trip screens, so it must not recount on every navigation), so the badge stays honest.
   const [tick, setTick] = useState(0);
-  const invites = useGroupInviteCount(me, `${pathname}:${tick}`);
+  const focused = useIsFocused();
+  const invites = useGroupInviteCount(me, String(tick), focused);
   useGroupsLive(!!me, () => setTick((t) => t + 1));
   const tabs = useMemo<PillTab[]>(
     () => [

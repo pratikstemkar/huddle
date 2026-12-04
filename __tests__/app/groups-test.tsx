@@ -11,11 +11,11 @@ jest.mock('expo-linking', () => ({ createURL: (path: string) => `huddle://${path
 let mockSession: unknown = null;
 jest.mock('@/lib/auth', () => ({ ...jest.requireActual('@/lib/auth'), useAuth: () => ({ session: mockSession }) }));
 
-type GroupsState = { groups: GroupCard[]; invites: GroupInvite[]; loading: boolean; error: string | null; refresh: jest.Mock };
+type GroupsState = { groups: GroupCard[]; invites: GroupInvite[]; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
 let mockGroups: GroupsState;
-let mockGroup: { group: GroupDetail | null; loading: boolean; error: string | null; refresh: jest.Mock };
-let mockPeople: { people: KnownPerson[]; loading: boolean; error: string | null; refresh: jest.Mock };
-let mockTripInvites: { invites: TripInvite[]; error: string | null; refresh: jest.Mock };
+let mockGroup: { group: GroupDetail | null; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
+let mockPeople: { people: KnownPerson[]; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
+let mockTripInvites: { invites: TripInvite[]; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/trip-invites', () => ({
   ...jest.requireActual('@/lib/trip-invites'),
   useMyTripInvites: () => mockTripInvites,
@@ -78,12 +78,12 @@ const detail = (over: Partial<GroupDetail> = {}): GroupDetail => ({
 
 beforeEach(() => {
   mockSession = sessionFor('u1', 'Aarav Shah');
-  mockGroups = { groups: [], invites: [], loading: false, error: null, refresh: jest.fn().mockResolvedValue(undefined) };
-  mockTripInvites = { invites: [], error: null, refresh: jest.fn() };
+  mockGroups = { groups: [], invites: [], loading: false, error: null, refresh: jest.fn().mockResolvedValue(undefined), revalidate: jest.fn() };
+  mockTripInvites = { invites: [], error: null, refresh: jest.fn(), revalidate: jest.fn() };
   tripLib.acceptTripInvite.mockReset().mockResolvedValue('t9');
   tripLib.removeTripInvite.mockReset().mockResolvedValue(undefined);
-  mockGroup = { group: null, loading: false, error: null, refresh: jest.fn() };
-  mockPeople = { people: [], loading: false, error: null, refresh: jest.fn() };
+  mockGroup = { group: null, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
+  mockPeople = { people: [], loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
   for (const k of ['acceptGroupInvite', 'removeGroupInvite', 'createGroup', 'inviteToGroup', 'setGroupRole', 'removeGroupMember', 'updateGroup']) lib[k].mockReset().mockResolvedValue(undefined);
   Clipboard.setStringAsync.mockReset();
   setParams({ id: 'g1' });
@@ -94,7 +94,7 @@ describe('Groups tab', () => {
     await render(<Groups />);
     expect(screen.getByText('Your people')).toBeTruthy();
     expect(screen.getByText('No groups yet')).toBeTruthy();
-    expect(mockGroups.refresh).toHaveBeenCalled();
+    expect(mockGroups.revalidate).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'New group' }));
     expect(router.push).toHaveBeenCalledWith('/new-group');
     await fireEvent.press(screen.getByRole('button', { name: 'Join with a code' }));
@@ -119,7 +119,8 @@ describe('Groups tab', () => {
     expect(screen.getByText('1 invite · 0 groups')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Join Book club' }));
     await waitFor(() => expect(lib.acceptGroupInvite).toHaveBeenCalledWith('g2'));
-    await waitFor(() => expect(mockGroups.refresh).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockGroups.refresh).toHaveBeenCalledTimes(1));
+    expect(mockGroups.revalidate).toHaveBeenCalledTimes(1);
   });
 
   it('shows trip invites next to group invites and joins one, opening the trip', async () => {

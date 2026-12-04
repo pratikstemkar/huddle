@@ -1,10 +1,11 @@
 import { randomUUID } from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { useCallback, useState } from 'react';
 
 import { nightsBetween, today, type Day } from './dates';
 import { ALBUM_BUCKET, PhotoPermissionError, readBytes, removePhotos, signPhotos, type PreparedPhoto } from './place-photo';
+import { useSharedQuery } from './query-cache';
+import { invalidateTripData, tripDataKey } from './query-keys';
 import { supabase } from './supabase';
 
 export { ALBUM_BUCKET };
@@ -147,14 +148,17 @@ export async function addAlbumPhoto(tripId: string, p: PickedPhoto): Promise<str
     await removePhotos(uploaded, ALBUM_BUCKET).catch(() => {});
     throw e;
   }
+  invalidateTripData(tripId, 'album', 'stats');
   return id;
 }
 
 /** Deletes the photo's row, then its files (best effort: a leftover file is only visible to members). */
 export async function deleteAlbumPhoto(photo: Pick<AlbumPhoto, 'id' | 'path' | 'thumb_path'>): Promise<void> {
-  const { data, error } = await supabase.from('trip_photos').delete().eq('id', photo.id).select('id');
+  const { data, error } = await supabase.from('trip_photos').delete().eq('id', photo.id).select('id, trip_id');
   if (error) throw error;
   if (!data?.length) throw new Error('Not deleted');
+  const tripId = (data[0] as { trip_id?: string }).trip_id;
+  if (tripId) invalidateTripData(tripId, 'album', 'stats');
   await removePhotos([photo.path, photo.thumb_path], ALBUM_BUCKET).catch(() => {});
 }
 
@@ -256,36 +260,36 @@ export function masonry<T extends { width: number; height: number }>(
 
 const ALBUM_COLUMNS = 'id, trip_id, uploaded_by, path, thumb_path, width, height, taken_on, created_at';
 
-/** The trip's album, oldest day first, with signed thumbnail links. */
-export function useAlbum(tripId?: string) {
-  const [photos, setPhotos] = useState<AlbumPhoto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const NO_PHOTOS: AlbumPhoto[] = [];
 
-  const refresh = useCallback(async () => {
-    if (!tripId) {
-      setLoading(false);
-      return;
-    }
+/**
+ * The trip's album, oldest day first, with signed thumbnail links. Shared and cached per trip: nothing loads until
+ * a caller runs `revalidate()` (fetches only when over 30s old) or `refresh()`. Never saved between launches,
+ * since the links expire.
+ */
+export function useAlbum(tripId?: string) {
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<AlbumPhoto[]>(tripId ? tripDataKey(tripId, 'album') : null, async () => {
     const { data, error } = await supabase
       .from('trip_photos')
       .select(ALBUM_COLUMNS)
-      .eq('trip_id', tripId)
+      .eq('trip_id', tripId!)
       .order('taken_on')
       .order('created_at');
-    setError(error ? "Couldn't load the photos. Check your connection and try again." : null);
-    if (!error) {
-      const rows = (data ?? []) as Omit<AlbumPhoto, 'thumbUrl'>[];
-      const signed = await signPhotos(
-        rows.map((r) => r.thumb_path),
-        ALBUM_BUCKET,
-      );
-      setPhotos(rows.map((r) => ({ ...r, thumbUrl: signed.get(r.thumb_path) ?? null })));
-    }
-    setLoading(false);
-  }, [tripId]);
-
-  return { photos, loading, error, refresh };
+    if (error) throw error;
+    const rows = (data ?? []) as Omit<AlbumPhoto, 'thumbUrl'>[];
+    const signed = await signPhotos(
+      rows.map((r) => r.thumb_path),
+      ALBUM_BUCKET,
+    );
+    return rows.map((r) => ({ ...r, thumbUrl: signed.get(r.thumb_path) ?? null }));
+  });
+  return {
+    photos: data ?? NO_PHOTOS,
+    loading,
+    error: error ? "Couldn't load the photos. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
 }
 
 /** Signed links to full-size photos, for the viewer. */

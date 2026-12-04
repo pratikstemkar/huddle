@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { setBadge } from './notifications';
+import { invalidate, useSharedQuery } from './query-cache';
 import { supabase } from './supabase';
 
 export type NotificationKind =
@@ -29,48 +30,66 @@ export type ActivityItem = {
 export const ACTIVITY_LIMIT = 50;
 let instances = 0;
 
+const activityKey = (userId: string) => `activity:${userId}`;
+
+/**
+ * One realtime channel per user, shared by every mounted `useActivity` (the home bell and the Activity screen).
+ * A change, or the app coming back to the foreground, marks the shared list out of date, so it's fetched once
+ * however many screens show it.
+ */
+const live = new Map<string, { users: number; stop: () => void }>();
+
+function watchActivity(userId: string) {
+  let entry = live.get(userId);
+  if (!entry) {
+    const changed = () => invalidate(activityKey(userId));
+    const channel = supabase.channel(`activity:${userId}:${++instances}`);
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, changed);
+    channel.subscribe();
+    const appState = Platform.OS === 'web' ? null : AppState.addEventListener('change', (s) => s === 'active' && changed());
+    entry = {
+      users: 0,
+      stop: () => {
+        appState?.remove();
+        supabase.removeChannel(channel);
+      },
+    };
+    live.set(userId, entry);
+  }
+  entry.users++;
+  const mine = entry;
+  return () => {
+    if (--mine.users > 0) return;
+    mine.stop();
+    if (live.get(userId) === mine) live.delete(userId);
+  };
+}
+
+const NO_ITEMS: ActivityItem[] = [];
+
 /**
  * My latest notifications, newest first, kept live: a new one shows up straight away, and the app icon's
- * badge follows the unread count.
+ * badge follows the unread count. Shared and cached per user; mounting loads it (only if it's over 30s old),
+ * and `refresh` always loads.
  */
 export function useActivity(userId: string | undefined) {
-  const [items, setItems] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const latest = useRef<() => void>(() => {});
-
-  const refresh = useCallback(async () => {
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
+  const { data, loading, error, refresh, revalidate, mutate } = useSharedQuery<ActivityItem[]>(userId ? activityKey(userId) : null, async () => {
     const { data, error } = await supabase
       .from('notifications')
       .select('id, kind, title, body, url, created_at, read_at')
-      .eq('user_id', userId)
+      .eq('user_id', userId!)
       .order('created_at', { ascending: false })
       .limit(ACTIVITY_LIMIT);
-    setError(error ? "Couldn't load your activity. Check your connection and try again." : null);
-    if (data) setItems(data as ActivityItem[]);
-    setLoading(false);
-  }, [userId]);
-
-  useEffect(() => {
-    latest.current = refresh;
+    if (error) throw error;
+    return (data ?? []) as ActivityItem[];
   });
+  const items = data ?? NO_ITEMS;
 
   useEffect(() => {
     if (!userId) return;
-    latest.current();
-    const channel = supabase.channel(`activity:${userId}:${++instances}`);
-    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => latest.current());
-    channel.subscribe();
-    const appState = Platform.OS === 'web' ? null : AppState.addEventListener('change', (s) => s === 'active' && latest.current());
-    return () => {
-      appState?.remove();
-      supabase.removeChannel(channel);
-    };
-  }, [userId]);
+    revalidate();
+    return watchActivity(userId);
+  }, [userId, revalidate]);
 
   const unread = items.filter((i) => !i.read_at).length;
   useEffect(() => {
@@ -78,13 +97,24 @@ export function useActivity(userId: string | undefined) {
   }, [unread, loading]);
 
   /** Marks the given items read (all of them without ids). Updates the list straight away. */
-  const markRead = useCallback(async (ids?: string[]) => {
-    const now = new Date().toISOString();
-    setItems((list) => list.map((i) => (!i.read_at && (!ids || ids.includes(i.id)) ? { ...i, read_at: now } : i)));
-    await supabase.rpc('mark_notifications_read', { ids: ids ?? null });
-  }, []);
+  const markRead = useCallback(
+    async (ids?: string[]) => {
+      const now = new Date().toISOString();
+      mutate((list) => list?.map((i) => (!i.read_at && (!ids || ids.includes(i.id)) ? { ...i, read_at: now } : i)));
+      await supabase.rpc('mark_notifications_read', { ids: ids ?? null });
+    },
+    [mutate],
+  );
 
-  return { items, unread, loading, error, refresh, markRead };
+  return {
+    items,
+    unread,
+    loading,
+    error: error ? "Couldn't load your activity. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+    markRead,
+  };
 }
 
 /** "now", "5m", "3h", "2d", then the date. */

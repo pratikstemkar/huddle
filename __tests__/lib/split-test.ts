@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import {
   balanceNote,
@@ -321,6 +321,26 @@ describe('useSplit', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it('shares one copy between screens and only refetches when it is stale', async () => {
+    queueResult('expenses', { data: [{ id: 'e1', amount_minor: 5, paid_by: 'a', expense_shares: [] }] });
+    const first = await renderHook(() => useSplit('t1', 'me'));
+    await act(() => first.result.current.refresh());
+    const second = await renderHook(() => useSplit('t1', 'me'));
+    expect(second.result.current.expenses).toHaveLength(1);
+    expect(second.result.current.loading).toBe(false);
+    second.result.current.revalidate();
+    expect(queriesFor('expenses')).toHaveLength(1);
+  });
+
+  it('refetches a mounted split after an expense is saved', async () => {
+    queueResult('expenses', { data: [] }, { data: [{ id: 'e1', amount_minor: 5, paid_by: 'a', expense_shares: [] }] });
+    queueResult('rpc:save_expense', { data: 'e1' });
+    const { result } = await renderHook(() => useSplit('t1', 'me'));
+    await act(() => result.current.refresh());
+    await act(() => saveExpense('t1', { title: 'Snacks', category: 'food', amountMinor: 5, paidBy: 'a', splitWith: ['a'] }));
+    await waitFor(() => expect(result.current.expenses).toHaveLength(1));
+  });
+
   it('does nothing without a trip', async () => {
     const { result } = await renderHook(() => useSplit(undefined));
     await act(() => result.current.refresh());
@@ -363,7 +383,7 @@ describe('deleteExpense', () => {
     expect(queriesFor('expenses')[0].ops).toEqual([
       ['delete', []],
       ['eq', ['id', 'e1']],
-      ['select', ['id']],
+      ['select', ['id, trip_id']],
     ]);
   });
 
@@ -395,7 +415,7 @@ describe('settlements', () => {
     expect(queriesFor('settlements')[0].ops).toEqual([
       ['delete', []],
       ['eq', ['id', 's1']],
-      ['select', ['id']],
+      ['select', ['id, trip_id']],
     ]);
   });
 

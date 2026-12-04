@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { formatMoney } from './money';
+import { useSharedQuery } from './query-cache';
+import { invalidateTripData, tripDataKey } from './query-keys';
 import { supabase } from './supabase';
 
 export type Category = 'stay' | 'travel' | 'food' | 'other';
@@ -135,36 +137,32 @@ type ExpenseRow = Omit<Expense, 'shares'> & { expense_shares: Share[] | null };
 const EXPENSE_COLUMNS = 'id, trip_id, title, category, amount_minor, paid_by, created_by, created_at, expense_shares(user_id, share_minor)';
 const SETTLEMENT_COLUMNS = 'id, trip_id, from_user, to_user, amount_minor, created_by, created_at';
 
-/** A trip's expenses and settlements, with balances, the simplified payments and (with `me`) my lines. */
-export function useSplit(tripId?: string, me?: string) {
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [settlements, setSettlements] = useState<Settlement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+type SplitData = { expenses: Expense[]; settlements: Settlement[] };
+const NO_SPLIT: SplitData = { expenses: [], settlements: [] };
 
-  const refresh = useCallback(async () => {
-    if (!tripId) {
-      setLoading(false);
-      return;
-    }
+/**
+ * A trip's expenses and settlements, with balances, the simplified payments and (with `me`) my lines.
+ * Shared and cached per trip: nothing loads until a caller runs `revalidate()` (fetches only when the data is
+ * over 30s old) or `refresh()` (always fetches).
+ */
+export function useSplit(tripId?: string, me?: string) {
+  const { data, loading, error, refresh, revalidate } = useSharedQuery<SplitData>(tripId ? tripDataKey(tripId, 'split') : null, async () => {
     const [expRes, setRes] = await Promise.all([
-      supabase.from('expenses').select(EXPENSE_COLUMNS).eq('trip_id', tripId).order('created_at', { ascending: false }),
-      supabase.from('settlements').select(SETTLEMENT_COLUMNS).eq('trip_id', tripId).order('created_at', { ascending: false }),
+      supabase.from('expenses').select(EXPENSE_COLUMNS).eq('trip_id', tripId!).order('created_at', { ascending: false }),
+      supabase.from('settlements').select(SETTLEMENT_COLUMNS).eq('trip_id', tripId!).order('created_at', { ascending: false }),
     ]);
     const failed = expRes.error ?? setRes.error;
-    setError(failed ? "Couldn't load the costs. Check your connection and try again." : null);
-    if (!failed) {
-      setExpenses(
-        ((expRes.data ?? []) as unknown as ExpenseRow[]).map(({ expense_shares, ...e }) => ({
-          ...e,
-          amount_minor: Number(e.amount_minor),
-          shares: (expense_shares ?? []).map((s) => ({ user_id: s.user_id, share_minor: Number(s.share_minor) })),
-        })),
-      );
-      setSettlements(((setRes.data ?? []) as Settlement[]).map((x) => ({ ...x, amount_minor: Number(x.amount_minor) })));
-    }
-    setLoading(false);
-  }, [tripId]);
+    if (failed) throw failed;
+    return {
+      expenses: ((expRes.data ?? []) as unknown as ExpenseRow[]).map(({ expense_shares, ...e }) => ({
+        ...e,
+        amount_minor: Number(e.amount_minor),
+        shares: (expense_shares ?? []).map((s) => ({ user_id: s.user_id, share_minor: Number(s.share_minor) })),
+      })),
+      settlements: ((setRes.data ?? []) as Settlement[]).map((x) => ({ ...x, amount_minor: Number(x.amount_minor) })),
+    };
+  });
+  const { expenses, settlements } = data ?? NO_SPLIT;
 
   const derived = useMemo(() => {
     const balances = computeBalances(expenses, settlements);
@@ -177,7 +175,20 @@ export function useSplit(tripId?: string, me?: string) {
     };
   }, [expenses, settlements, me]);
 
-  return { expenses, settlements, ...derived, loading, error, refresh };
+  return {
+    expenses,
+    settlements,
+    ...derived,
+    loading,
+    error: error ? "Couldn't load the costs. Check your connection and try again." : null,
+    refresh,
+    revalidate,
+  };
+}
+
+/** What changes when expenses or settlements do: the Split screens, and the Trip card's numbers. */
+function splitChanged(tripId: string | null | undefined) {
+  if (tripId) invalidateTripData(tripId, 'split', 'stats');
 }
 
 export type ExpenseInput = {
@@ -202,25 +213,29 @@ export async function saveExpense(tripId: string, input: ExpenseInput): Promise<
     split_with: input.splitWith,
   });
   if (error) throw error;
+  splitChanged(tripId);
   return data as string;
 }
 
 /** Deletes an expense and its shares (the author or an organiser; RLS enforces it). */
 export async function deleteExpense(id: string): Promise<void> {
-  const { data, error } = await supabase.from('expenses').delete().eq('id', id).select('id');
+  const { data, error } = await supabase.from('expenses').delete().eq('id', id).select('id, trip_id');
   if (error) throw error;
   if (!data?.length) throw new Error('Not deleted');
+  splitChanged((data[0] as { trip_id?: string }).trip_id);
 }
 
 /** Records that `from` paid `to` back. I must be one of the two; RLS enforces it. */
 export async function recordSettlement(tripId: string, from: string, to: string, amountMinor: number): Promise<void> {
   const { error } = await supabase.from('settlements').insert({ trip_id: tripId, from_user: from, to_user: to, amount_minor: amountMinor });
   if (error) throw error;
+  splitChanged(tripId);
 }
 
 /** Removes a settlement I recorded. */
 export async function undoSettlement(id: string): Promise<void> {
-  const { data, error } = await supabase.from('settlements').delete().eq('id', id).select('id');
+  const { data, error } = await supabase.from('settlements').delete().eq('id', id).select('id, trip_id');
   if (error) throw error;
   if (!data?.length) throw new Error('Not deleted');
+  splitChanged((data[0] as { trip_id?: string }).trip_id);
 }

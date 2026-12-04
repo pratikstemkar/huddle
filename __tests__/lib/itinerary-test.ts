@@ -251,7 +251,7 @@ describe('updatePlanItem', () => {
     expect(queriesFor('itinerary_items')[0].ops).toEqual([
       ['update', [{ day: SUN, start_time: '18:15', title: 'Dinner', note: null }]],
       ['eq', ['id', 'i1']],
-      ['select', ['id']],
+      ['select', ['id, trip_id']],
     ]);
   });
 
@@ -273,7 +273,7 @@ describe('deletePlanItem', () => {
     expect(queriesFor('itinerary_items')[0].ops).toEqual([
       ['delete', []],
       ['eq', ['id', 'i1']],
-      ['select', ['id']],
+      ['select', ['id, trip_id']],
     ]);
   });
 

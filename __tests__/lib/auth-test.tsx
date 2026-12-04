@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { getQueryData, setQueryData } from '@/lib/query-cache';
 import { queriesFor, supabase, unsubscribeAuth } from '../../test-utils/supabase-mock';
 
 jest.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: jest.fn(), openAuthSessionAsync: jest.fn() }));
@@ -75,6 +76,16 @@ describe('AuthProvider', () => {
     expect(result.current.session).toBeNull();
     await unmount();
     expect(unsubscribeAuth).toHaveBeenCalled();
+  });
+
+  it("forgets the signed-out user's cached data", async () => {
+    await renderAuth();
+    const listener = supabase.auth.onAuthStateChange.mock.calls[0][0];
+    setQueryData('trips:u1', [{ id: 't1' }]);
+    await act(async () => listener('SIGNED_IN', session({ id: 'u1' })));
+    expect(getQueryData('trips:u1')).toBeTruthy();
+    await act(async () => listener('SIGNED_OUT', null));
+    expect(getQueryData('trips:u1')).toBeUndefined();
   });
 
   it('signs out', async () => {

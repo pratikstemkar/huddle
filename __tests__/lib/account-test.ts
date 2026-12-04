@@ -72,6 +72,31 @@ describe('deleteMyAccount', () => {
     expect(rpcCalls.map((c) => c.name)).toEqual(['account_deletion_preview', 'delete_my_account']);
   });
 
+  it('removes the photos of several deleted trips side by side', async () => {
+    queueResult('rpc:account_deletion_preview', {
+      data: [
+        { ...trip('deleted'), trip_id: 'a' },
+        { ...trip('deleted'), trip_id: 'b' },
+      ],
+    });
+    queueResult('storage:list', { data: [] });
+    await deleteMyAccount();
+    expect(storageCallsFor('list').map((c) => c.args[0]).sort()).toEqual(['a', 'a', 'b', 'b']);
+    expect(rpcCalls.map((c) => c.name)).toEqual(['account_deletion_preview', 'delete_my_account']);
+  });
+
+  it('keeps the account when one of several trips cannot have its photos removed', async () => {
+    queueResult('rpc:account_deletion_preview', {
+      data: [
+        { ...trip('deleted'), trip_id: 'a' },
+        { ...trip('deleted'), trip_id: 'b' },
+      ],
+    });
+    queueResult('storage:list', { error: { message: 'offline' } });
+    await expect(deleteMyAccount()).rejects.toThrow("Couldn't delete your account. Check your connection and try again.");
+    expect(rpcCalls.map((c) => c.name)).toEqual(['account_deletion_preview']);
+  });
+
   it('keeps the account when its photos cannot be removed', async () => {
     queueResult('rpc:account_deletion_preview', { data: [trip('deleted')] });
     queueResult('storage:list', { error: { message: 'offline' } });

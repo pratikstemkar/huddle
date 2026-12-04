@@ -16,8 +16,8 @@ jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ session: require('../../test-utils/fixtures').sessionFor('org-id') }),
 }));
 
-let mockGroups: { groups: { id: string; name: string }[]; refresh: jest.Mock };
-let mockPending: { pending: { user_id: string; display_name: string; avatar_url: null; avatar_color: null; invited_at: string }[]; refresh: jest.Mock };
+let mockGroups: { groups: { id: string; name: string }[]; refresh: jest.Mock; revalidate: jest.Mock };
+let mockPending: { pending: { user_id: string; display_name: string; avatar_url: null; avatar_color: null; invited_at: string }[]; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/groups', () => ({ ...jest.requireActual('@/lib/groups'), useGroups: () => mockGroups }));
 jest.mock('@/lib/trip-invites', () => ({ ...jest.requireActual('@/lib/trip-invites'), usePendingTripInvites: () => mockPending }));
 
@@ -43,8 +43,8 @@ describe('InvitePanel', () => {
   let share: jest.SpyInstance;
   beforeEach(() => {
     mockState = tripState(withMembers());
-    mockGroups = { groups: [], refresh: jest.fn() };
-    mockPending = { pending: [], refresh: jest.fn() };
+    mockGroups = { groups: [], refresh: jest.fn(), revalidate: jest.fn() };
+    mockPending = { pending: [], refresh: jest.fn(), revalidate: jest.fn() };
     share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
   });
   afterEach(() => {
@@ -76,7 +76,7 @@ describe('InvitePanel', () => {
     expect(screen.getByText('Anyone with the code can join Goa in March.')).toBeTruthy();
     expect(screen.getByLabelText('Invite code a 1 b 2 c 3 d 4')).toBeTruthy();
     for (const ch of ['A', '1', 'B', '2', 'C', '3', 'D', '4']) expect(screen.getAllByText(ch, { includeHiddenElements: true }).length).toBeGreaterThan(0);
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
   });
 
   it('lists who is in the huddle with when they joined', async () => {

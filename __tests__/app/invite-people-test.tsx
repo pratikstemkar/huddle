@@ -8,10 +8,10 @@ jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
 let mockSession: unknown = null;
 jest.mock('@/lib/auth', () => ({ ...jest.requireActual('@/lib/auth'), useAuth: () => ({ session: mockSession }) }));
 
-let mockGroups: { groups: GroupCard[]; loading: boolean; refresh: jest.Mock };
-let mockGroup: { group: GroupDetail | null; refresh: jest.Mock };
-let mockTrip: { trip: { name: string; members: { user_id: string }[] } | null; refresh: jest.Mock };
-let mockPending: { pending: { user_id: string }[]; refresh: jest.Mock };
+let mockGroups: { groups: GroupCard[]; loading: boolean; refresh: jest.Mock; revalidate: jest.Mock };
+let mockGroup: { group: GroupDetail | null; refresh: jest.Mock; revalidate: jest.Mock };
+let mockTrip: { trip: { name: string; members: { user_id: string }[] } | null; refresh: jest.Mock; revalidate: jest.Mock };
+let mockPending: { pending: { user_id: string }[]; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/groups', () => ({
   ...jest.requireActual('@/lib/groups'),
   useGroups: () => mockGroups,
@@ -49,10 +49,10 @@ const detail = (id: string, name: string): GroupDetail => ({
 
 beforeEach(() => {
   mockSession = sessionFor('u1', 'Aarav Shah');
-  mockGroups = { groups: [card('g1', 'College gang'), card('g2', 'Flatmates')], loading: false, refresh: jest.fn() };
-  mockGroup = { group: detail('g1', 'College gang'), refresh: jest.fn() };
-  mockTrip = { trip: { name: 'Goa in March', members: [{ user_id: 'u1' }, { user_id: 'u2' }] }, refresh: jest.fn() };
-  mockPending = { pending: [{ user_id: 'u4' }], refresh: jest.fn() };
+  mockGroups = { groups: [card('g1', 'College gang'), card('g2', 'Flatmates')], loading: false, refresh: jest.fn(), revalidate: jest.fn() };
+  mockGroup = { group: detail('g1', 'College gang'), refresh: jest.fn(), revalidate: jest.fn() };
+  mockTrip = { trip: { name: 'Goa in March', members: [{ user_id: 'u1' }, { user_id: 'u2' }] }, refresh: jest.fn(), revalidate: jest.fn() };
+  mockPending = { pending: [{ user_id: 'u4' }], refresh: jest.fn(), revalidate: jest.fn() };
   inviteToTrip.mockReset().mockResolvedValue(undefined);
   setParams({ id: 't1', group: 'g1' });
 });

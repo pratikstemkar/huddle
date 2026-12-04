@@ -38,8 +38,9 @@ describe('Locked celebration', () => {
     expect(screen.getByText('Goa, here we come!')).toBeTruthy();
     expect(screen.getByText(formatRange(start, end))).toBeTruthy();
     expect(screen.getByText('2 going · 12 days to go')).toBeTruthy();
-    expect(mockState.refresh).toHaveBeenCalled();
-    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockState.refresh, ['trips', 'trip_members', 'destinations']);
+    expect(mockState.revalidate).toHaveBeenCalled();
+    // The trip layout keeps the trip live; this screen only revalidates it on focus.
+    expect(useTripLive).not.toHaveBeenCalled();
   });
 
   it('remembers it has been seen', async () => {

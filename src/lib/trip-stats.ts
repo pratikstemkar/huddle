@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react';
-
 import { today as todayFn, tripDateRange, type Day, type TripDateFields } from './dates';
 import { nameDays, planProgress, tripDays } from './itinerary';
 import { formatMoney } from './money';
+import { useSharedQuery } from './query-cache';
+import { tripDataKey } from './query-keys';
 import type { Transfer } from './split';
 import { supabase } from './supabase';
 
@@ -99,17 +99,15 @@ function toStats(row: TripStats): TripStats {
   };
 }
 
-/** The Trip screen's card numbers. `stats` stays null until loaded, or if the trip isn't visible. */
+/**
+ * The Trip screen's card numbers. `stats` stays null until loaded, or if the trip isn't visible. Shared and cached
+ * per trip: nothing loads until a caller runs `revalidate()` (fetches only when over 30s old) or `refresh()`.
+ */
 export function useTripStats(tripId?: string) {
-  const [stats, setStats] = useState<TripStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!tripId) return;
-    const { data, error } = await supabase.from('trip_stats').select(STATS_COLUMNS).eq('trip_id', tripId).maybeSingle();
-    setError(error ? "Couldn't load the trip's numbers." : null);
-    if (!error) setStats(data ? toStats(data as TripStats) : null);
-  }, [tripId]);
-
-  return { stats, error, refresh };
+  const { data, error, refresh, revalidate } = useSharedQuery<TripStats | null>(tripId ? tripDataKey(tripId, 'stats') : null, async () => {
+    const { data, error } = await supabase.from('trip_stats').select(STATS_COLUMNS).eq('trip_id', tripId!).maybeSingle();
+    if (error) throw error;
+    return data ? toStats(data as TripStats) : null;
+  });
+  return { stats: data ?? null, error: error ? "Couldn't load the trip's numbers." : null, refresh, revalidate };
 }

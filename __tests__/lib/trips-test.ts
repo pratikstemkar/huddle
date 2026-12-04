@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/lib/trips';
 import { Platform } from 'react-native';
 
+import { clearQueryCache, STORAGE_PREFIX } from '@/lib/query-cache';
 import { photoState } from '../../test-utils/photo-mocks';
 import { queriesFor, queueResult, rpcCalls, storageCallsFor } from '../../test-utils/supabase-mock';
 
@@ -416,6 +418,85 @@ describe('useTrips', () => {
     expect(result.current.trips).toEqual([{ id: TRIP_ID }]);
     expect(result.current.error).toBe("Couldn't load your trips. Check your connection and try again.");
   });
+
+  it('shows the list to a second screen at once and revalidates only when it is stale', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    queueResult('trips', { data: [{ id: 't1' }] }, { data: [{ id: 't1' }, { id: 't2' }] });
+    const first = await renderHook(() => useTrips('u1'));
+    await act(async () => first.result.current.revalidate());
+    const second = await renderHook(() => useTrips('u1'));
+    expect(second.result.current).toMatchObject({ loading: false, trips: [{ id: 't1' }] });
+
+    await act(async () => second.result.current.revalidate());
+    expect(queriesFor('trips')).toHaveLength(1);
+
+    jest.advanceTimersByTime(31_000);
+    await act(async () => second.result.current.revalidate());
+    expect(queriesFor('trips')).toHaveLength(2);
+    expect(first.result.current.trips).toHaveLength(2);
+    jest.useRealTimers();
+  });
+
+  it('keeps each user their own list', async () => {
+    queueResult('trips', { data: [{ id: 't1' }] });
+    const mine = await renderHook(() => useTrips('u1'));
+    await act(() => mine.result.current.refresh());
+    const other = await renderHook(() => useTrips('u2'));
+    expect(other.result.current).toMatchObject({ trips: [], loading: true });
+  });
+
+  it('marks the list stale when a trip is joined, so the next revalidate reloads it', async () => {
+    queueResult('trips', { data: [{ id: 't1' }] }, { data: [{ id: 't1' }] }, { data: [{ id: 't1' }] });
+    const { result } = await renderHook(() => useTrips('u1'));
+    await act(async () => result.current.revalidate());
+    await act(async () => result.current.revalidate());
+    expect(queriesFor('trips')).toHaveLength(1);
+
+    queueResult('rpc:join_trip', { data: TRIP_ID });
+    await joinTrip('code');
+    await act(async () => result.current.revalidate());
+    expect(rpcCalls.filter((c) => c.name === 'trip_summaries')).toHaveLength(2);
+  });
+
+  it('saves the list for the next launch, without signed cover links', async () => {
+    queueResult('trips', { data: [{ id: 't1' }, { id: 't2' }] });
+    queueResult('trip_covers', {
+      data: [
+        { trip_id: 't1', image_path: 't1/a.jpg', image_url: null },
+        { trip_id: 't2', image_path: null, image_url: 'https://img/b.jpg' },
+      ],
+    });
+    queueResult('trip_stats', { data: [{ trip_id: 't1', photo_count: 4 }] });
+    queueResult('storage:createSignedUrls', { data: [{ path: 't1/a.jpg', signedUrl: 'https://signed/a' }] });
+    const first = await renderHook(() => useTrips('u1'));
+    await act(() => first.result.current.refresh());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+    });
+    const saved = await AsyncStorage.getItem(`${STORAGE_PREFIX}trips:u1`);
+    expect(saved).toBeTruthy();
+    await first.unmount();
+
+    // A new launch: memory is empty, the saved copy is shown while the network answers.
+    await clearQueryCache();
+    await AsyncStorage.setItem(`${STORAGE_PREFIX}trips:u1`, saved!);
+    const second = await renderHook(() => useTrips('u1'));
+    await act(async () => {});
+    expect(second.result.current.loading).toBe(false);
+    expect(second.result.current.trips.map((t) => t.id)).toEqual(['t1', 't2']);
+    expect(second.result.current.photoCounts.get('t1')).toBe(4);
+    expect(Object.keys(Object.fromEntries(second.result.current.covers))).toEqual(['t2']);
+  });
+
+  it("doesn't save anything without a user to key it by", async () => {
+    queueResult('trips', { data: [{ id: 't1' }] });
+    const { result } = await renderHook(() => useTrips());
+    await act(() => result.current.refresh());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+    });
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+  });
 });
 
 describe('useTrip', () => {
@@ -551,6 +632,79 @@ describe('useTrip', () => {
     await act(() => result.current.refresh());
     expect(result.current.error).toBe("Couldn't load this trip. Check your connection and try again.");
     expect(result.current.loading).toBe(false);
+  });
+
+  it('is shared: another screen shows the trip at once and only revalidates when stale', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    queueTrip();
+    const first = await renderHook(() => useTrip(TRIP_ID, 'me'));
+    await act(async () => first.result.current.revalidate());
+    const second = await renderHook(() => useTrip(TRIP_ID, 'me'));
+    expect(second.result.current.loading).toBe(false);
+    expect(second.result.current.trip?.name).toBe('Goa');
+
+    await act(async () => second.result.current.revalidate());
+    expect(queriesFor('trips')).toHaveLength(1);
+    expect(queriesFor('trip_members')).toHaveLength(1);
+
+    queueTrip({ trips: { data: { ...trip, name: 'Goa 2' } } });
+    jest.advanceTimersByTime(31_000);
+    await act(async () => second.result.current.revalidate());
+    expect(first.result.current.trip?.name).toBe('Goa 2');
+  });
+
+  it('runs one more load when refreshed during a load, so a change is never missed', async () => {
+    queueTrip();
+    queueTrip({ trips: { data: { ...trip, name: 'After the change' } } });
+    const { result } = await renderHook(() => useTrip(TRIP_ID, 'me'));
+    await act(async () => {
+      void result.current.refresh();
+      await result.current.refresh();
+    });
+    expect(queriesFor('trips')).toHaveLength(2);
+    expect(result.current.trip?.name).toBe('After the change');
+  });
+
+  it('keeps the loaded trip and shows an error when a later load fails', async () => {
+    queueTrip();
+    queueTrip({ votes: { error: { message: 'offline' } } });
+    const { result } = await renderHook(() => useTrip(TRIP_ID, 'me'));
+    await act(() => result.current.refresh());
+    await act(() => result.current.refresh());
+    expect(result.current.trip?.name).toBe('Goa');
+    expect(result.current.error).toBe("Couldn't load this trip. Check your connection and try again.");
+  });
+
+  it('is out of date after the trip is changed, and reloads for a screen showing it', async () => {
+    queueTrip();
+    const { result } = await renderHook(() => useTrip(TRIP_ID, 'me'));
+    await act(() => result.current.refresh());
+    queueResult('trips', { data: null }); // the update itself
+    queueTrip({ trips: { data: { ...trip, name: 'Renamed' } } });
+    await updateTrip(TRIP_ID, { name: 'Renamed' });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(result.current.trip?.name).toBe('Renamed');
+  });
+
+  it('saves the trip per user for the next launch, and only when there is a user', async () => {
+    queueTrip();
+    const { result } = await renderHook(() => useTrip(TRIP_ID, 'me'));
+    await act(() => result.current.refresh());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+    });
+    expect(await AsyncStorage.getAllKeys()).toEqual([`${STORAGE_PREFIX}trip:${TRIP_ID}:me`]);
+
+    await clearQueryCache();
+    queueTrip();
+    const anon = await renderHook(() => useTrip(TRIP_ID));
+    await act(() => anon.result.current.refresh());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+    });
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
   });
 
   it.each([undefined, 'not-a-uuid', '123'])('skips the query for id %p', async (id) => {

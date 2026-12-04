@@ -14,7 +14,6 @@ import { SpeechCard } from '@/components/ui/speech-card';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/lib/auth';
 import { formatRange, fromDay, toDay } from '@/lib/dates';
-import { useTripLive } from '@/lib/realtime';
 import { posthog } from '@/config/posthog';
 import { lockTrip, useTrip } from '@/lib/trips';
 import { space } from '@/theme/tokens';
@@ -31,7 +30,7 @@ export default function LockTrip() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const { colors } = useTheme();
-  const { trip, loading, refresh } = useTrip(id, session?.user.id);
+  const { trip, loading, revalidate } = useTrip(id, session?.user.id);
 
   // null until the organiser changes something, so we show the suggested defaults until then.
   const [start, setStart] = useState<string | null>(null);
@@ -42,10 +41,9 @@ export default function LockTrip() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
-  useTripLive(id, refresh);
 
   const close = () => {
     if (router.canGoBack()) router.back();

@@ -18,7 +18,6 @@ import { PlaceVoteCard } from './place-vote-card';
 type Props = {
   trip: TripDetail;
   me: string | undefined;
-  refreshTrip: () => void;
   /** The screen's kicker, title and segmented control, given this panel's kicker line. */
   header: (kicker: string) => ReactNode;
 };
@@ -43,21 +42,19 @@ export function placesPipLine(trip: TripDetail, list: Destination[], me: string 
   return `Back as many places as you like.${tail}`;
 }
 
-export function PlacesPanel({ trip, me, refreshTrip, header }: Props) {
+export function PlacesPanel({ trip, me, header }: Props) {
   const d = useDestinations(trip.id, me);
-  const refreshDestinations = d.refresh;
+  const { refresh: refreshDestinations, revalidate: revalidateDestinations } = d;
   const locked = trip.status === 'locked';
 
   useFocusEffect(
     useCallback(() => {
-      refreshDestinations();
-    }, [refreshDestinations]),
+      revalidateDestinations();
+    }, [revalidateDestinations]),
   );
 
-  useTripLive(trip.id, () => {
-    refreshTrip();
-    refreshDestinations();
-  });
+  // The trip itself stays fresh from the trip layout; only this panel's own data is watched here.
+  useTripLive(trip.id, refreshDestinations, ['destinations', 'votes', 'trip_members']);
 
   const suggest = useCallback(() => router.push({ pathname: '/trip/[id]/suggest', params: { id: trip.id } }), [trip.id]);
   useRegisterPipAction(locked ? null : 'Suggest a place', locked ? null : suggest);

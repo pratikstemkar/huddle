@@ -15,7 +15,7 @@ jest.mock('@/lib/realtime', () => ({ useTripLive: jest.fn() }));
 let mockState: ReturnType<typeof tripState>;
 jest.mock('@/lib/trips', () => ({ ...jest.requireActual('@/lib/trips'), useTrip: () => mockState }));
 
-let mockAlbum: { photos: AlbumPhoto[]; loading: boolean; error: string | null; refresh: jest.Mock };
+let mockAlbum: { photos: AlbumPhoto[]; loading: boolean; error: string | null; refresh: jest.Mock; revalidate: jest.Mock };
 jest.mock('@/lib/trip-photos', () => ({
   ...jest.requireActual('@/lib/trip-photos'),
   useAlbum: () => mockAlbum,
@@ -52,13 +52,15 @@ describe('Photo viewer', () => {
     setParams({ id: TRIP_ID, photoId: 'p2', filter: 'all' });
     mockSession = sessionFor(MEMBER, 'Meera');
     mockState = tripState(dated);
-    mockAlbum = { photos: ALBUM, loading: false, error: null, refresh: jest.fn() };
+    mockAlbum = { photos: ALBUM, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
   });
 
   it('loads, follows live changes and captions the photo', async () => {
     await render(<PhotoViewer />);
-    expect(mockAlbum.refresh).toHaveBeenCalled();
-    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, expect.any(Function), ['trip_photos', 'trip_members', 'trips']);
+    expect(mockState.revalidate).toHaveBeenCalled();
+    expect(mockAlbum.revalidate).toHaveBeenCalled();
+    expect(mockAlbum.refresh).not.toHaveBeenCalled();
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockAlbum.refresh, ['trip_photos']);
     expect(screen.getByText(`You · Day 2 · ${short('2027-03-02')}`)).toBeTruthy();
     expect(screen.getByLabelText('Photo 2 of 3')).toBeTruthy();
   });

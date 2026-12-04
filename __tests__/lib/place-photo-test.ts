@@ -2,8 +2,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 import {
+  clearSignedPhotoCache,
   cropRect,
   deleteLocalCopy,
+  deleteLocalTrip,
   downloadLocalCopy,
   keepLocalCopy,
   localPhotoUri,
@@ -14,6 +16,7 @@ import {
   removeTripFolder,
   removeTripPhotos,
   signPhotos,
+  uploadPhoto,
 } from '@/lib/place-photo';
 import { photoState } from '../../test-utils/photo-mocks';
 import { queueResult, storageCallsFor } from '../../test-utils/supabase-mock';
@@ -75,10 +78,12 @@ describe('pickPhoto', () => {
 });
 
 describe('storage helpers', () => {
+  beforeEach(() => clearSignedPhotoCache());
+
   it('signs each path once', async () => {
     queueResult('storage:createSignedUrls', { data: [{ path: 'a', signedUrl: 'https://s/a' }, { path: 'b', signedUrl: null }] });
     const urls = await signPhotos(['a', null, 'a', 'b']);
-    expect(storageCallsFor('createSignedUrls')[0].args).toEqual([['a', 'b'], 3600]);
+    expect(storageCallsFor('createSignedUrls')[0].args).toEqual([['a', 'b'], 6 * 60 * 60]);
     expect(Object.fromEntries(urls)).toEqual({ a: 'https://s/a' });
   });
 
@@ -200,5 +205,104 @@ describe('removeTripPhotos', () => {
   it('throws when the album cannot be listed', async () => {
     queueResult('storage:list', { data: [] }, { error: { message: 'offline' } });
     await expect(removeTripPhotos('t1')).rejects.toEqual({ message: 'offline' });
+  });
+});
+
+describe('signed link cache', () => {
+  const HOUR = 60 * 60 * 1000;
+  let now = 1_000_000;
+  let nowSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    clearSignedPhotoCache();
+    now = 1_000_000;
+    nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+
+  afterEach(() => nowSpy.mockRestore());
+
+  const signed = (...paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: `https://s/${p}` })) });
+
+  it('reuses a link without calling storage again', async () => {
+    queueResult('storage:createSignedUrls', signed('a', 'b'));
+    const first = await signPhotos(['a', 'b']);
+    const second = await signPhotos(['b', 'a']);
+    expect(storageCallsFor('createSignedUrls')).toHaveLength(1);
+    expect(Object.fromEntries(second)).toEqual(Object.fromEntries(first));
+  });
+
+  it('signs only the paths it is missing, in one call', async () => {
+    queueResult('storage:createSignedUrls', signed('a'), signed('b', 'c'));
+    await signPhotos(['a']);
+    const urls = await signPhotos(['a', 'b', 'c']);
+    expect(storageCallsFor('createSignedUrls').map((c) => c.args[0])).toEqual([['a'], ['b', 'c']]);
+    expect(Object.fromEntries(urls)).toEqual({ a: 'https://s/a', b: 'https://s/b', c: 'https://s/c' });
+  });
+
+  it('keeps links per bucket', async () => {
+    queueResult('storage:createSignedUrls', signed('a'), { data: [{ path: 'a', signedUrl: 'https://album/a' }] });
+    await signPhotos(['a']);
+    const album = await signPhotos(['a'], 'trip-photos');
+    expect(album.get('a')).toBe('https://album/a');
+    expect(storageCallsFor('createSignedUrls')).toHaveLength(2);
+  });
+
+  it('signs again once a link has less than ten minutes left', async () => {
+    queueResult('storage:createSignedUrls', signed('a'), { data: [{ path: 'a', signedUrl: 'https://s/a2' }] });
+    await signPhotos(['a']);
+    now += 6 * HOUR - 11 * 60 * 1000;
+    expect((await signPhotos(['a'])).get('a')).toBe('https://s/a');
+    expect(storageCallsFor('createSignedUrls')).toHaveLength(1);
+    now += 2 * 60 * 1000;
+    expect((await signPhotos(['a'])).get('a')).toBe('https://s/a2');
+    expect(storageCallsFor('createSignedUrls')).toHaveLength(2);
+  });
+
+  it("doesn't remember paths that couldn't be signed", async () => {
+    queueResult('storage:createSignedUrls', { error: { message: 'offline' } }, signed('a'));
+    expect((await signPhotos(['a'])).size).toBe(0);
+    expect((await signPhotos(['a'])).get('a')).toBe('https://s/a');
+  });
+
+  it('shares one request between callers asking for the same photo at once', async () => {
+    queueResult('storage:createSignedUrls', signed('a', 'b'), signed('c'));
+    const [one, two, three] = await Promise.all([signPhotos(['a', 'b']), signPhotos(['b', 'a']), signPhotos(['a', 'c'])]);
+    expect(storageCallsFor('createSignedUrls').map((c) => c.args[0])).toEqual([['a', 'b'], ['c']]);
+    expect(Object.fromEntries(one)).toEqual({ a: 'https://s/a', b: 'https://s/b' });
+    expect(Object.fromEntries(two)).toEqual({ a: 'https://s/a', b: 'https://s/b' });
+    expect(Object.fromEntries(three)).toEqual({ a: 'https://s/a', c: 'https://s/c' });
+  });
+
+  it('signs again after the photos are removed', async () => {
+    queueResult('storage:createSignedUrls', signed('t1/a.jpg', 't1/b.jpg'), signed('t1/a.jpg'));
+    await signPhotos(['t1/a.jpg', 't1/b.jpg']);
+    await removePhotos(['t1/a.jpg']);
+    await signPhotos(['t1/a.jpg', 't1/b.jpg']);
+    expect(storageCallsFor('createSignedUrls').map((c) => c.args[0])).toEqual([['t1/a.jpg', 't1/b.jpg'], ['t1/a.jpg']]);
+  });
+
+  it("signs again after a place's photo is uploaded over", async () => {
+    queueResult('storage:createSignedUrls', signed('t1/d1.jpg'), signed('t1/d1.jpg'));
+    await signPhotos(['t1/d1.jpg']);
+    await uploadPhoto('t1', 'd1', 'file:///cache/prepared.jpg');
+    await signPhotos(['t1/d1.jpg']);
+    expect(storageCallsFor('createSignedUrls')).toHaveLength(2);
+  });
+
+  it("forgets a trip's links when its folder is cleared", async () => {
+    queueResult('storage:createSignedUrls', signed('t1/a.jpg', 't2/a.jpg'), signed('t1/a.jpg'));
+    queueResult('storage:list', { data: [{ name: 'a.jpg' }] });
+    await signPhotos(['t1/a.jpg', 't2/a.jpg']);
+    await removeTripFolder('place-photos', 't1');
+    await signPhotos(['t1/a.jpg', 't2/a.jpg']);
+    expect(storageCallsFor('createSignedUrls').map((c) => c.args[0])).toEqual([['t1/a.jpg', 't2/a.jpg'], ['t1/a.jpg']]);
+  });
+
+  it("forgets a trip's links when its device copies are deleted", async () => {
+    queueResult('storage:createSignedUrls', signed('t1/a.jpg'), signed('t1/a.jpg'));
+    await signPhotos(['t1/a.jpg']);
+    deleteLocalTrip('t1');
+    await signPhotos(['t1/a.jpg']);
+    expect(storageCallsFor('createSignedUrls')).toHaveLength(2);
   });
 });
