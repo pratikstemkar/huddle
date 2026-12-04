@@ -2,6 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
 import { TripIdProvider } from '@/components/nav/trip-id';
+import { PrefetchTripTabs } from '@/components/trip/prefetch-tabs';
 import { useTour } from '@/components/tour/tour';
 import { useAskForPush } from '@/components/use-ask-for-push';
 import { useAuth } from '@/lib/auth';
@@ -39,7 +40,8 @@ export default function TripLayout() {
   // The trip's own data (members, places, votes, days) is loaded and kept live once, here. Every screen and
   // panel of the trip reads the same cached copy through `useTrip` and only revalidates it when focused.
   const { session } = useAuth();
-  const { refresh, revalidate } = useTrip(id, session?.user.id);
+  const me = session?.user.id;
+  const { trip, refresh, revalidate } = useTrip(id, me);
   useFocusEffect(
     useCallback(() => {
       revalidate();
@@ -56,6 +58,8 @@ export default function TripLayout() {
 
   return (
     <TripIdProvider id={id}>
+      {/* Only once the trip is known to be visible to me, and keyed so opening another trip warms that one too. */}
+      {trip ? <PrefetchTripTabs key={trip.id} tripId={trip.id} me={me} /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="days" />
