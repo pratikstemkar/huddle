@@ -22,7 +22,7 @@ import {
 } from '@/lib/trips';
 import { Platform } from 'react-native';
 
-import { clearQueryCache, STORAGE_PREFIX } from '@/lib/query-cache';
+import { clearQueryCache, setCacheUser, storageKey } from '@/lib/query-cache';
 import { photoState } from '../../test-utils/photo-mocks';
 import { queriesFor, queueResult, rpcCalls, storageCallsFor } from '../../test-utils/supabase-mock';
 
@@ -458,7 +458,8 @@ describe('useTrips', () => {
     expect(rpcCalls.filter((c) => c.name === 'trip_summaries')).toHaveLength(2);
   });
 
-  it('saves the list for the next launch, without signed cover links', async () => {
+  it('saves the list for the next launch, signed cover links included', async () => {
+    setCacheUser('u1');
     queueResult('trips', { data: [{ id: 't1' }, { id: 't2' }] });
     queueResult('trip_covers', {
       data: [
@@ -473,19 +474,21 @@ describe('useTrips', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 600));
     });
-    const saved = await AsyncStorage.getItem(`${STORAGE_PREFIX}trips:u1`);
+    const saved = await AsyncStorage.getItem(storageKey('trips:u1')!);
     expect(saved).toBeTruthy();
     await first.unmount();
 
     // A new launch: memory is empty, the saved copy is shown while the network answers.
     await clearQueryCache();
-    await AsyncStorage.setItem(`${STORAGE_PREFIX}trips:u1`, saved!);
+    await AsyncStorage.setItem(storageKey('trips:u1')!, saved!);
     const second = await renderHook(() => useTrips('u1'));
     await act(async () => {});
     expect(second.result.current.loading).toBe(false);
     expect(second.result.current.trips.map((t) => t.id)).toEqual(['t1', 't2']);
     expect(second.result.current.photoCounts.get('t1')).toBe(4);
-    expect(Object.keys(Object.fromEntries(second.result.current.covers))).toEqual(['t2']);
+    // The signed link has likely expired by then; the card finds the picture in the image cache by its path.
+    expect(second.result.current.covers.get('t1')).toEqual({ tripId: 't1', path: 't1/a.jpg', url: 'https://signed/a' });
+    expect(second.result.current.covers.get('t2')?.url).toBe('https://img/b.jpg');
   });
 
   it("doesn't save anything without a user to key it by", async () => {
@@ -689,13 +692,14 @@ describe('useTrip', () => {
   });
 
   it('saves the trip per user for the next launch, and only when there is a user', async () => {
+    setCacheUser('me');
     queueTrip();
     const { result } = await renderHook(() => useTrip(TRIP_ID, 'me'));
     await act(() => result.current.refresh());
     await act(async () => {
       await new Promise((r) => setTimeout(r, 600));
     });
-    expect(await AsyncStorage.getAllKeys()).toEqual([`${STORAGE_PREFIX}trip:${TRIP_ID}:me`]);
+    expect(await AsyncStorage.getAllKeys()).toEqual([storageKey(`trip:${TRIP_ID}:me`)]);
 
     await clearQueryCache();
     queueTrip();

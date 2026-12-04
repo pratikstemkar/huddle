@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import type { TripColor } from '@/theme/tokens';
 import { bestRanges, type BestRange } from './availability';
 import { today } from './dates';
-import { DESTINATION_COLUMNS, rankDestinations, withPhotos, type Destination, type DestinationRow } from './destinations';
+import { DESTINATION_COLUMNS, forgetSignedLinks, rankDestinations, withPhotos, type Destination, type DestinationRow } from './destinations';
 import { deleteLocalTrip, removeTripPhotos, signPhotos } from './place-photo';
 import { getQueryData, invalidate, setQueryData, TRIPS_KEY, useSharedQuery } from './query-cache';
 import { supabase } from './supabase';
@@ -150,11 +150,14 @@ type TripsData = {
 
 const NO_TRIPS: TripsData = { trips: [], covers: new Map(), summaries: new Map(), photoCounts: new Map() };
 
-/** What gets saved between launches. Signed cover links expire, so only plain web links are kept. */
+/**
+ * What gets saved between launches. Signed cover links expire, but they're kept: the home card asks the image cache
+ * by `path`, so a cover shown before comes straight from disk, and the next fetch brings fresh links.
+ */
 function serializeTrips(d: TripsData) {
   return {
     trips: d.trips,
-    covers: [...d.covers.values()].filter((c) => c.path === null),
+    covers: [...d.covers.values()],
     summaries: [...d.summaries.values()],
     photoCounts: [...d.photoCounts],
   };
@@ -270,7 +273,7 @@ export const tripKey = (id: string) => `trip:${id}`;
 function deserializeTrip(raw: unknown): TripDetail | null {
   const t = raw as TripDetail | null;
   if (!t) return null;
-  return { ...t, destinations: t.destinations.map((d) => (d.image_path ? { ...d, photoUrl: d.image_url } : d)) };
+  return { ...t, destinations: forgetSignedLinks(t.destinations) };
 }
 
 async function fetchTrip(id: string, myId: string | undefined): Promise<TripDetail | null> {

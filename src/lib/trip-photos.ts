@@ -264,8 +264,8 @@ const NO_PHOTOS: AlbumPhoto[] = [];
 
 /**
  * The trip's album, oldest day first, with signed thumbnail links. Shared and cached per trip: nothing loads until
- * a caller runs `revalidate()` (fetches only when over 30s old) or `refresh()`. Never saved between launches,
- * since the links expire.
+ * a caller runs `revalidate()` (fetches only when over 30s old) or `refresh()`. Saved between launches with
+ * its links: they expire, but the grid asks the image cache by `thumb_path`, so thumbnails seen before come from disk.
  */
 export function useAlbum(tripId?: string) {
   const { data, loading, error, refresh, revalidate } = useSharedQuery<AlbumPhoto[]>(tripId ? tripDataKey(tripId, 'album') : null, async () => {
@@ -282,7 +282,7 @@ export function useAlbum(tripId?: string) {
       ALBUM_BUCKET,
     );
     return rows.map((r) => ({ ...r, thumbUrl: signed.get(r.thumb_path) ?? null }));
-  });
+  }, { persist: true });
   return {
     photos: data ?? NO_PHOTOS,
     loading,

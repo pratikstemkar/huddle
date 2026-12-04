@@ -1,7 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 import { PhotoPermissionError } from '@/lib/place-photo';
+import { clearQueryCache, setCacheUser } from '@/lib/query-cache';
 import {
   addAlbumPhoto,
   ALBUM_BUCKET,
@@ -377,6 +379,26 @@ describe('masonry', () => {
 });
 
 describe('useAlbum', () => {
+  it('keeps the album and its links between launches, so seen thumbnails come from the image cache', async () => {
+    setCacheUser('zoe');
+    queueResult('trip_photos', { data: [photo()] });
+    queueResult('storage:createSignedUrls', { data: [{ path: `${TRIP}/p1-thumb.jpg`, signedUrl: 'https://signed/p1' }] });
+    const first = await renderHook(() => useAlbum(TRIP));
+    await act(() => first.result.current.refresh());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+    });
+    await first.unmount();
+
+    const saved = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
+    await clearQueryCache();
+    await AsyncStorage.multiSet(saved as [string, string][]);
+    const second = await renderHook(() => useAlbum(TRIP));
+    await act(async () => {});
+    expect(second.result.current.loading).toBe(false);
+    expect(second.result.current.photos.map((p) => [p.id, p.thumb_path, p.thumbUrl])).toEqual([['p1', `${TRIP}/p1-thumb.jpg`, 'https://signed/p1']]);
+  });
+
   it("loads the album in day order with signed thumbnails", async () => {
     queueResult('trip_photos', { data: [photo({ thumbUrl: undefined } as Partial<AlbumPhoto>), photo({ id: 'p2', thumb_path: `${TRIP}/p2-thumb.jpg` })] });
     queueResult('storage:createSignedUrls', { data: [{ path: `${TRIP}/p1-thumb.jpg`, signedUrl: 'https://signed/p1' }] });

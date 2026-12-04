@@ -1,4 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import { clearQueryCache, setCacheUser } from '@/lib/query-cache';
 
 import { bestRanges, summarise, useAvailability } from '@/lib/availability';
 import { supabase } from '@/lib/supabase';
@@ -76,6 +79,29 @@ describe('bestRanges', () => {
 });
 
 describe('useAvailability', () => {
+  it('keeps the days between launches, Sets and Maps included', async () => {
+    setCacheUser(ME);
+    queueResult('availability', { data: rows });
+    queueResult('day_counts', { data: [{ day: '2027-03-10', free: 3 }] });
+    const first = await renderHook(() => useAvailability('t1', ME));
+    await act(() => first.result.current.refresh());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+    });
+    await first.unmount();
+
+    // A new launch: memory is empty, the disk copy shows before any fetch.
+    const saved = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
+    await clearQueryCache();
+    await AsyncStorage.multiSet(saved as [string, string][]);
+    const second = await renderHook(() => useAvailability('t1', ME));
+    await waitFor(() => expect(second.result.current.loading).toBe(false));
+    expect(second.result.current.myDays).toEqual(new Set(['2027-03-10', '2027-03-11']));
+    expect(second.result.current.counts.get('2027-03-10')).toBe(3);
+    expect(second.result.current.who.get('2027-03-10')).toEqual([ME, 'b', 'c']);
+    expect(queriesFor('availability')).toHaveLength(1);
+  });
+
   it('loads and summarises the trip days', async () => {
     queueResult('availability', { data: rows });
     queueResult('day_counts', { data: [{ day: '2027-03-10', free: 3 }, { day: '2027-03-11', free: 1 }, { day: '2027-03-12', free: 1 }] });

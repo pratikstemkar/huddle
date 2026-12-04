@@ -349,7 +349,7 @@ export function useHangout(id: string | undefined) {
         answers: (hangout_answers ?? []).map((a) => ({ user_id: a.user_id, answer: a.answer })),
       })),
     };
-  });
+  }, { persist: true });
   return {
     hangout: data ?? null,
     loading,
@@ -411,7 +411,7 @@ export function useMyHangouts() {
       starts_at: r.starts_at,
       created_at: r.created_at,
     }));
-  });
+  }, { persist: true });
   return {
     hangouts: data ?? NO_HANGOUTS,
     error: error ? "Couldn't load your hangouts. Check your connection and try again." : null,

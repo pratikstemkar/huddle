@@ -53,6 +53,14 @@ export function rankDestinations(rows: DestinationRow[], votes: VoteRow[], me: s
     .sort((a, b) => b.voteCount - a.voteCount || (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
 }
 
+/**
+ * For places read back from storage: a signed link has likely expired by the next launch, so uploaded photos fall
+ * back to `image_url` (and the device's own copy, or the image cache keyed by `image_path`) until a fetch signs them again.
+ */
+export function forgetSignedLinks<T extends Pick<Destination, 'image_path' | 'image_url' | 'photoUrl'>>(places: T[]): T[] {
+  return places.map((d) => (d.image_path ? { ...d, photoUrl: d.image_url } : d));
+}
+
 /** Adds `photoUrl` to each row: a signed link for uploaded photos, or the web image link. */
 export async function withPhotos<T extends Pick<Destination, 'image_path' | 'image_url'>>(rows: T[]): Promise<(T & { photoUrl: string | null })[]> {
   const signed = await signPhotos(rows.map((r) => r.image_path));
@@ -142,7 +150,7 @@ export function useDestinations(tripId: string | undefined, me: string | undefin
     if (failed) throw failed;
     const rows = await withPhotos((destRes.data ?? []) as DestinationRow[]);
     return rankDestinations(rows, votesRes.data ?? [], me);
-  });
+  }, { persist: true, deserialize: (stored) => forgetSignedLinks(stored as Destination[]) });
   const list = data ?? NO_DESTINATIONS;
 
   const refresh = useCallback(async () => {
