@@ -297,7 +297,7 @@ export type HangoutDetail = {
 type ProfileEmbed = { display_name: string; avatar_url: string | null; avatar_color: string | null } | null;
 type HangoutRow = Omit<HangoutDetail, 'members' | 'slots' | 'group_name' | 'organiser'> & { groups: { name: string } | null };
 type MemberRow = { user_id: string; profiles: ProfileEmbed };
-type SlotRow = { id: string; starts_at: string; ends_at: string | null };
+type SlotRow = { id: string; starts_at: string; ends_at: string | null; hangout_answers: { user_id: string; answer: Answer }[] | null };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HANGOUT_COLUMNS =
@@ -324,16 +324,13 @@ export function useHangout(id: string | undefined) {
       setLoading(false);
       return;
     }
+    // The answers come embedded in the slots, so the whole page is one round trip.
     const [hRes, mRes, sRes] = await Promise.all([
       supabase.from('hangouts').select(HANGOUT_COLUMNS).eq('id', id).maybeSingle(),
       supabase.from('hangout_members').select('user_id, profiles(display_name, avatar_url, avatar_color)').eq('hangout_id', id).order('created_at'),
-      supabase.from('hangout_slots').select('id, starts_at, ends_at').eq('hangout_id', id).order('starts_at'),
+      supabase.from('hangout_slots').select('id, starts_at, ends_at, hangout_answers(user_id, answer)').eq('hangout_id', id).order('starts_at'),
     ]);
-    const slotRows = (sRes.data ?? []) as SlotRow[];
-    const aRes = slotRows.length
-      ? await supabase.from('hangout_answers').select('slot_id, user_id, answer').in('slot_id', slotRows.map((s) => s.id))
-      : { data: [], error: null };
-    const failed = hRes.error ?? mRes.error ?? sRes.error ?? aRes.error;
+    const failed = hRes.error ?? mRes.error ?? sRes.error;
     setError(failed ? "Couldn't load the hangout. Check your connection and try again." : null);
     if (!failed) {
       const row = hRes.data as unknown as HangoutRow | null;
@@ -341,16 +338,16 @@ export function useHangout(id: string | undefined) {
         setHangout(null);
       } else {
         const members = ((mRes.data ?? []) as unknown as MemberRow[]).map((m) => person(m.user_id, m.profiles));
-        const answers = (aRes.data ?? []) as { slot_id: string; user_id: string; answer: Answer }[];
+        const slotRows = (sRes.data ?? []) as unknown as SlotRow[];
         const { groups, ...rest } = row;
         setHangout({
           ...rest,
           group_name: groups?.name ?? null,
           organiser: members.find((m) => m.user_id === row.created_by)?.display_name ?? 'Someone',
           members,
-          slots: slotRows.map((s) => ({
-            ...s,
-            answers: answers.filter((a) => a.slot_id === s.id).map((a) => ({ user_id: a.user_id, answer: a.answer })),
+          slots: slotRows.map(({ hangout_answers, ...slot }) => ({
+            ...slot,
+            answers: (hangout_answers ?? []).map((a) => ({ user_id: a.user_id, answer: a.answer })),
           })),
         });
       }

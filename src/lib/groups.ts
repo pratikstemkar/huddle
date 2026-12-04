@@ -313,11 +313,14 @@ export function useKnownPeople() {
   return { people, loading, error, refresh };
 }
 
-/** How many invites (to groups and to trips) are waiting on me, for the tab badge. */
-export function useGroupInviteCount(myId: string | undefined, refreshKey?: string) {
+/**
+ * How many invites (to groups and to trips) are waiting on me, for the tab badge. Counts when `myId` is known,
+ * whenever `refreshKey` changes, and when `enabled` turns back on (pass false while the screen is hidden).
+ */
+export function useGroupInviteCount(myId: string | undefined, refreshKey?: string, enabled = true) {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    if (!myId) return;
+    if (!myId || !enabled) return;
     let live = true;
     const head = (table: 'group_invites' | 'trip_invites') =>
       supabase.from(table).select('user_id', { count: 'exact', head: true }).eq('user_id', myId);
@@ -327,7 +330,7 @@ export function useGroupInviteCount(myId: string | undefined, refreshKey?: strin
     return () => {
       live = false;
     };
-  }, [myId, refreshKey]);
+  }, [myId, refreshKey, enabled]);
   return myId ? count : 0;
 }
 

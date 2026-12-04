@@ -1,4 +1,6 @@
-import { queueResult, rpcCalls } from '../../test-utils/supabase-mock';
+import { act, renderHook } from '@testing-library/react-native';
+
+import { queriesFor, queueResult, rpcCalls } from '../../test-utils/supabase-mock';
 import {
   answerHangout,
   bestSlotId,
@@ -18,6 +20,7 @@ import {
   slotShort,
   tally,
   timeRange,
+  useHangout,
   waitingOnMe,
   weekLabel,
   type HangoutListItem,
@@ -198,5 +201,66 @@ describe('calls', () => {
     await expect(answerHangout('s1', 'yes')).rejects.toThrow('That hangout is already settled');
     queueResult('rpc:lock_hangout', { error: { message: 'boom: connection reset' } });
     await expect(lockHangout('h1', 's1')).rejects.toThrow("Couldn't lock the time. Check your connection and try again.");
+  });
+});
+
+describe('useHangout', () => {
+  const ID = '0b8b8e2c-6d0a-4c53-9d3e-3c1f1f0a1111';
+  const hangout = {
+    id: ID,
+    group_id: 'g1',
+    created_by: 'u1',
+    kind: 'dinner',
+    name: 'Dinner',
+    place_url: null,
+    place_name: null,
+    mode: 'find',
+    duration_min: 120,
+    answers_close_at: null,
+    status: 'open',
+    locked_slot_id: null,
+    groups: { name: 'Gang' },
+  };
+
+  it('loads the people, times and answers in one round trip', async () => {
+    queueResult('hangouts', { data: hangout });
+    queueResult('hangout_members', {
+      data: [
+        { user_id: 'u1', profiles: { display_name: 'Aarav', avatar_url: null, avatar_color: null } },
+        { user_id: 'u2', profiles: null },
+      ],
+    });
+    queueResult('hangout_slots', {
+      data: [
+        { id: 's1', starts_at: '2027-01-08T19:00:00Z', ends_at: null, hangout_answers: [{ user_id: 'u1', answer: 'yes' }, { user_id: 'u2', answer: 'no' }] },
+        { id: 's2', starts_at: '2027-01-09T19:00:00Z', ends_at: null, hangout_answers: [] },
+      ],
+    });
+    const { result } = await renderHook(() => useHangout(ID));
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    // The answers ride along with the slots instead of waiting on a second query.
+    expect(queriesFor('hangout_answers')).toHaveLength(0);
+    expect(queriesFor('hangout_slots')[0].ops.find(([m]) => m === 'select')?.[1]).toEqual(['id, starts_at, ends_at, hangout_answers(user_id, answer)']);
+    expect(result.current.error).toBeNull();
+    expect(result.current.hangout).toMatchObject({ group_name: 'Gang', organiser: 'Aarav' });
+    expect(result.current.hangout?.members.map((m) => m.display_name)).toEqual(['Aarav', 'Someone']);
+    expect(result.current.hangout?.slots).toEqual([
+      { id: 's1', starts_at: '2027-01-08T19:00:00Z', ends_at: null, answers: [{ user_id: 'u1', answer: 'yes' }, { user_id: 'u2', answer: 'no' }] },
+      { id: 's2', starts_at: '2027-01-09T19:00:00Z', ends_at: null, answers: [] },
+    ]);
+  });
+
+  it('reports a failed load and keeps the hangout empty', async () => {
+    queueResult('hangouts', { data: hangout });
+    queueResult('hangout_slots', { error: { message: 'offline' } });
+    const { result } = await renderHook(() => useHangout(ID));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.error).toMatch(/Couldn't load the hangout/);
+    expect(result.current.hangout).toBeNull();
   });
 });

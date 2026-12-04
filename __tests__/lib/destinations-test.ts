@@ -148,7 +148,7 @@ describe('withPhotos', () => {
       { image_path: null, image_url: null },
     ]);
     expect(rows.map((r) => r.photoUrl)).toEqual(['https://signed/a', 'https://img/b.jpg', null]);
-    expect(storageCallsFor('createSignedUrls')[0].args).toEqual([['t1/a.jpg'], 3600]);
+    expect(storageCallsFor('createSignedUrls')[0].args).toEqual([['t1/a.jpg'], 6 * 60 * 60]);
   });
 
   it("doesn't call storage when no place has a photo", async () => {

@@ -162,33 +162,48 @@ describe('catalog hooks', () => {
     expect(result.current.error).toBe("Couldn't load trip ideas. Check your connection and try again.");
   });
 
-  it("loads a destination's plans with their items", async () => {
+  it("loads a destination's plans with their items in one round trip", async () => {
     queueResult('catalog_destinations', { data: dest() });
     queueResult('catalog_itineraries', {
       data: [
-        { id: 'goa-north', destination_id: 'goa', title: 'North', summary: 's', nights: 4, pace: 'balanced', sort: 10 },
-        { id: 'goa-south', destination_id: 'goa', title: 'South', summary: 's', nights: 3, pace: 'easy', sort: 20 },
+        { id: 'goa-north', destination_id: 'goa', title: 'North', summary: 's', nights: 4, pace: 'balanced', sort: 10, catalog_itinerary_items: [item(1, '10:00:00', 'Fort', 'goa-north')] },
+        { id: 'goa-south', destination_id: 'goa', title: 'South', summary: 's', nights: 3, pace: 'easy', sort: 20, catalog_itinerary_items: [item(1, '08:00:00', 'Kayak', 'goa-south')] },
+        { id: 'goa-empty', destination_id: 'goa', title: 'Empty', summary: 's', nights: 2, pace: 'easy', sort: 30, catalog_itinerary_items: null },
       ],
     });
-    queueResult('catalog_itinerary_items', { data: [item(1, '10:00:00', 'Fort', 'goa-north'), item(1, '08:00:00', 'Kayak', 'goa-south')] });
     const { result } = await renderHook(() => useCatalogDestination('goa'));
     await act(() => result.current.refresh());
     expect(result.current.destination?.name).toBe('Goa');
     expect(result.current.itineraries.map((i) => [i.id, i.items.map((x) => x.title)])).toEqual([
       ['goa-north', ['Fort']],
       ['goa-south', ['Kayak']],
+      ['goa-empty', []],
     ]);
-    expect(queriesFor('catalog_itinerary_items')[0].ops).toContainEqual(['in', ['itinerary_id', ['goa-north', 'goa-south']]]);
+    expect(result.current.itineraries[0]).not.toHaveProperty('catalog_itinerary_items');
+    expect(queriesFor('catalog_itinerary_items')).toHaveLength(0);
+    expect(queriesFor('catalog_itineraries')[0].ops.find(([m]) => m === 'select')?.[1][0]).toContain('catalog_itinerary_items(');
   });
 
   it('loads one plan with its destination', async () => {
-    queueResult('catalog_itineraries', { data: { id: 'goa-north', destination_id: 'goa', title: 'North', summary: 's', nights: 4, pace: 'balanced', sort: 10 } });
+    queueResult('catalog_itineraries', {
+      data: { id: 'goa-north', destination_id: 'goa', title: 'North', summary: 's', nights: 4, pace: 'balanced', sort: 10, catalog_destinations: dest() },
+    });
     queueResult('catalog_itinerary_items', { data: [item(0, '14:00:00', 'Check in')] });
-    queueResult('catalog_destinations', { data: dest() });
     const { result } = await renderHook(() => useCatalogItinerary('goa-north'));
     await act(() => result.current.refresh());
     expect(result.current.itinerary?.items).toHaveLength(1);
+    expect(result.current.itinerary).not.toHaveProperty('catalog_destinations');
     expect(result.current.destination?.id).toBe('goa');
+    expect(queriesFor('catalog_destinations')).toHaveLength(0);
+  });
+
+  it('has no plan or destination when the plan is gone', async () => {
+    queueResult('catalog_itineraries', { data: null });
+    const { result } = await renderHook(() => useCatalogItinerary('nope'));
+    await act(() => result.current.refresh());
+    expect(result.current.error).toBeNull();
+    expect(result.current.itinerary).toBeNull();
+    expect(result.current.destination).toBeNull();
   });
 
   it('is empty, not loading, without an id', async () => {
