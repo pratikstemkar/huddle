@@ -9,7 +9,8 @@
  *   it, so a refresh after a mutation always sees post-mutation data, and its promise waits for that run.
  * - A failed fetch keeps the previous data and exposes the error.
  * - `persist: true` also keeps the data in AsyncStorage, so a cold start shows last time's data while the
- *   network answers. Put the user id in the key, and `clearQueryCache()` on sign-out.
+ *   network answers. Saved data is filed under the signed-in user (`setCacheUser`), so one user never reads
+ *   another's, and nothing is saved or read while signed out. `clearQueryCache()` on sign-out wipes it.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
@@ -17,7 +18,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 export type QueryOptions<T> = {
   /** How long fetched data counts as fresh for `revalidate()`. Default 30 seconds. */
   staleMs?: number;
-  /** Keep the data in AsyncStorage across launches. The key must include the user id. */
+  /** Keep the data in AsyncStorage across launches, filed under the signed-in user (see `setCacheUser`). */
   persist?: boolean;
   /** Turns the data into something `JSON.stringify` keeps (Maps, Sets). Default: as is. */
   serialize?: (data: T) => unknown;
@@ -70,6 +71,13 @@ const entries = new Map<string, Entry>();
 const listeners = new Map<string, Set<() => void>>();
 let generation = 0;
 let invalidations = 0;
+/** Whose data is saved and read back from AsyncStorage; null while signed out (nothing is). */
+let cacheUser: string | null = null;
+
+/** Where `key`'s data is saved for the signed-in user, or null while signed out. */
+export function storageKey(key: string) {
+  return cacheUser ? `${STORAGE_PREFIX}${cacheUser}/${key}` : null;
+}
 
 const EMPTY: Snapshot = { data: undefined, error: null, settled: false, pending: false };
 
@@ -121,6 +129,8 @@ function hasSubscribers(key: string) {
 
 function schedulePersist(key: string, e: Entry) {
   if (!e.opts.persist || e.data === undefined) return;
+  const target = storageKey(key);
+  if (!target) return;
   clearTimeout(e.persistTimer);
   const gen = generation;
   e.persistTimer = setTimeout(() => {
@@ -129,7 +139,7 @@ function schedulePersist(key: string, e: Entry) {
     if (gen !== generation || entries.get(key) !== e || e.data === undefined) return;
     try {
       const d = e.opts.serialize ? e.opts.serialize(e.data) : e.data;
-      AsyncStorage.setItem(STORAGE_PREFIX + key, JSON.stringify({ at: Date.now(), d })).catch(() => {});
+      AsyncStorage.setItem(target, JSON.stringify({ at: Date.now(), d })).catch(() => {});
     } catch {
       // Unserialisable data: skip persisting.
     }
@@ -138,11 +148,12 @@ function schedulePersist(key: string, e: Entry) {
 
 async function hydrate(key: string, opts: QueryOptions<any>) {
   const e = getEntry(key);
-  if (e.hydrating || e.settled || e.data !== undefined) return;
+  const source = storageKey(key);
+  if (!source || e.hydrating || e.settled || e.data !== undefined) return;
   e.hydrating = true;
   const gen = generation;
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_PREFIX + key);
+    const raw = await AsyncStorage.getItem(source);
     if (!raw || gen !== generation || entries.get(key) !== e) return;
     // A fetch (or an optimistic edit) got there first: fresher than what's on disk.
     if (e.settled || e.data !== undefined) return;
@@ -260,13 +271,28 @@ export function invalidate(prefix: string, opts: { refetch?: boolean } = {}) {
   }
 }
 
-/** Drops everything cached, in memory and on disk. Call it on sign-out so the next user sees none of it. */
-export async function clearQueryCache() {
+/** Empties the in-memory cache and cancels pending saves; screens showing data fall back to nothing. */
+function dropMemory() {
   generation++;
   const keys = [...listeners.keys()];
   for (const e of entries.values()) clearTimeout(e.persistTimer);
   entries.clear();
   for (const key of keys) for (const l of [...(listeners.get(key) ?? [])]) l();
+}
+
+/**
+ * Says whose data to save and read back (null: signed out, nothing is). Call it before the signed-in screens
+ * mount, so they find last launch's data. Switching straight to another user also drops what's in memory.
+ */
+export function setCacheUser(userId: string | null) {
+  if (userId === cacheUser) return;
+  if (cacheUser && userId) dropMemory();
+  cacheUser = userId;
+}
+
+/** Drops everything cached, in memory and on disk. Call it on sign-out so the next user sees none of it. */
+export async function clearQueryCache() {
+  dropMemory();
   try {
     const stored = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(STORAGE_PREFIX));
     if (stored.length) await AsyncStorage.multiRemove(stored);

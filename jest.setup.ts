@@ -1,6 +1,6 @@
 // Shared test setup: no test talks to a real Supabase project or native module.
 
-import { clearQueryCache } from './src/lib/query-cache';
+import { clearQueryCache, setCacheUser } from './src/lib/query-cache';
 import { clearSignedPhotoCache } from './src/lib/signed-url-cache';
 import { resetRouterMock } from './test-utils/expo-router-mock';
 import { resetNotificationMocks } from './test-utils/notifications-mock';
@@ -49,6 +49,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   // The shared data cache is module-level; every test starts with it empty (memory and AsyncStorage).
   await clearQueryCache();
+  // Signed out: nothing is saved to AsyncStorage unless a test signs someone in.
+  setCacheUser(null);
   // Signed photo links are cached for the session; every test starts without them.
   clearSignedPhotoCache();
   resetSupabaseMock();
