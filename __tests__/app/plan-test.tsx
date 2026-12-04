@@ -160,11 +160,11 @@ describe('Plan tab', () => {
     expect(screen.getByText(/Day 3, 4 and 4 more are wide open\./)).toBeTruthy();
   });
 
-  it('listens for plan, trip and member changes', async () => {
+  it('revalidates the trip on focus and listens for plan changes', async () => {
     await render(<PlanTab />);
-    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, expect.any(Function), ['itinerary_items', 'trips', 'trip_members']);
+    expect(mockState.revalidate).toHaveBeenCalled();
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockRefreshPlan, ['itinerary_items', 'trips', 'trip_members']);
     useTripLive.mock.lastCall[1]();
-    expect(mockState.refresh).toHaveBeenCalled();
     expect(mockRefreshPlan).toHaveBeenCalled();
   });
 });

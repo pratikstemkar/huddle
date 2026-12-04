@@ -28,6 +28,7 @@ type TripsState = {
   loading: boolean;
   error: string | null;
   refresh: jest.Mock;
+  revalidate: jest.Mock;
 };
 let mockTrips: TripsState;
 jest.mock('@/lib/trips', () => ({
@@ -64,7 +65,7 @@ function summary(trip_id: string, over: Partial<TripSummary> = {}): TripSummary 
 describe('Home', () => {
   beforeEach(() => {
     mockSession = sessionFor('u1', 'Aarav Shah');
-    mockTrips = { trips: [], covers: new Map(), summaries: new Map(), photoCounts: new Map(), loading: false, error: null, refresh: jest.fn() };
+    mockTrips = { trips: [], covers: new Map(), summaries: new Map(), photoCounts: new Map(), loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn() };
     mockProfile = { profile: null, loading: false, error: null, refresh: jest.fn() };
     leadingPlaceName.mockResolvedValue(null);
   });
@@ -74,7 +75,7 @@ describe('Home', () => {
     expect(screen.getByText('Hey Aarav')).toBeTruthy();
     expect(screen.getByText('Where to next?')).toBeTruthy();
     expect(screen.getByText('A', { includeHiddenElements: true })).toBeTruthy();
-    expect(mockTrips.refresh).toHaveBeenCalled();
+    expect(mockTrips.revalidate).toHaveBeenCalled();
     expect(mockProfile.refresh).toHaveBeenCalled();
   });
 

@@ -14,7 +14,6 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/lib/auth';
 import { addTripToCalendar } from '@/lib/calendar';
 import { formatRange, today } from '@/lib/dates';
-import { useTripLive } from '@/lib/realtime';
 import { countdown } from '@/lib/trip-status';
 import { useTrip } from '@/lib/trips';
 import { MAX_CONTENT_WIDTH, radius, space, tripColors } from '@/theme/tokens';
@@ -23,17 +22,16 @@ import { useReducedMotion, useTheme } from '@/theme/use-theme';
 export default function LockedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
-  const { trip, loading, refresh } = useTrip(id, session?.user.id);
+  const { trip, loading, revalidate } = useTrip(id, session?.user.id);
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidate();
+    }, [revalidate]),
   );
-  useTripLive(id, refresh, ['trips', 'trip_members', 'destinations']);
 
   useEffect(() => {
     if (id) markLockedSeen(id);

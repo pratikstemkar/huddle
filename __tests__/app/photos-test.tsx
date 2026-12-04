@@ -82,9 +82,9 @@ describe('Photos tab', () => {
 
   it('loads on focus and follows live album changes', async () => {
     await render(<PhotosTab />);
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
     expect(mockAlbum.refresh).toHaveBeenCalled();
-    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, expect.any(Function), ['trip_photos', 'trip_members', 'trips']);
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockAlbum.refresh, ['trip_photos']);
   });
 
   it('counts photos and people in the header', async () => {

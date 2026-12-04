@@ -54,7 +54,7 @@ export default function PhotoViewer() {
   const { width, height } = useWindowDimensions();
   const { session } = useAuth();
   const me = session?.user.id;
-  const { trip, refresh: refreshTrip } = useTrip(id, me);
+  const { trip, revalidate: revalidateTrip } = useTrip(id, me);
   const { photos, loading, refresh: refreshAlbum } = useAlbum(id);
   const [index, setIndex] = useState<number | null>(null);
   const [fullUrls, setFullUrls] = useState<Map<string, string>>(new Map());
@@ -62,13 +62,14 @@ export default function PhotoViewer() {
   const [error, setError] = useState<string | null>(null);
   const pager = useRef<FlatList<AlbumPhoto>>(null);
 
-  const refresh = useCallback(() => Promise.all([refreshTrip(), refreshAlbum()]), [refreshTrip, refreshAlbum]);
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidateTrip();
+      refreshAlbum();
+    }, [revalidateTrip, refreshAlbum]),
   );
-  useTripLive(id, refresh, ['trip_photos', 'trip_members', 'trips']);
+  // The trip itself stays fresh from the trip layout; only the album is watched here.
+  useTripLive(id, refreshAlbum, ['trip_photos']);
 
   const dates = useMemo(() => (trip ? tripDates(trip) : null), [trip]);
   const names = useMemo(() => new Map((trip?.members ?? []).map((m) => [m.user_id, m.display_name])), [trip?.members]);

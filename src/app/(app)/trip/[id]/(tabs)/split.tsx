@@ -35,22 +35,19 @@ export default function SplitTab() {
   const { session } = useAuth();
   const me = session?.user.id;
   const { colors } = useTheme();
-  const { trip, loading: tripLoading, error: tripError, refresh: refreshTrip } = useTrip(id, me);
+  const { trip, loading: tripLoading, error: tripError, revalidate: revalidateTrip, refresh: refreshTrip } = useTrip(id, me);
   const split = useSplit(id, me);
   const { refresh: refreshSplit } = split;
   const [undoError, setUndoError] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
-    refreshTrip();
-    refreshSplit();
-  }, [refreshTrip, refreshSplit]);
-
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidateTrip();
+      refreshSplit();
+    }, [revalidateTrip, refreshSplit]),
   );
-  useTripLive(id, refresh, [...LIVE_TABLES]);
+  // The trip itself stays fresh from the trip layout; only the split is watched here.
+  useTripLive(id, refreshSplit, [...LIVE_TABLES]);
 
   const addExpense = useCallback(() => {
     if (id) router.push({ pathname: '/trip/[id]/expense', params: { id } });
@@ -86,7 +83,7 @@ export default function SplitTab() {
         <Text variant="body" tone="secondary" style={{ marginTop: space.md }}>
           {tripError ?? "This trip doesn't exist, or you're not a member of it."}
         </Text>
-        {tripError ? <Button label="Try again" variant="outline" onPress={refresh} style={{ marginTop: space.lg }} /> : null}
+        {tripError ? <Button label="Try again" variant="outline" onPress={refreshTrip} style={{ marginTop: space.lg }} /> : null}
       </Screen>
     );
   }

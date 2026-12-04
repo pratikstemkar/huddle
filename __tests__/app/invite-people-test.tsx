@@ -10,7 +10,7 @@ jest.mock('@/lib/auth', () => ({ ...jest.requireActual('@/lib/auth'), useAuth: (
 
 let mockGroups: { groups: GroupCard[]; loading: boolean; refresh: jest.Mock };
 let mockGroup: { group: GroupDetail | null; refresh: jest.Mock };
-let mockTrip: { trip: { name: string; members: { user_id: string }[] } | null; refresh: jest.Mock };
+let mockTrip: { trip: { name: string; members: { user_id: string }[] } | null; refresh: jest.Mock; revalidate: jest.Mock };
 let mockPending: { pending: { user_id: string }[]; refresh: jest.Mock };
 jest.mock('@/lib/groups', () => ({
   ...jest.requireActual('@/lib/groups'),
@@ -51,7 +51,7 @@ beforeEach(() => {
   mockSession = sessionFor('u1', 'Aarav Shah');
   mockGroups = { groups: [card('g1', 'College gang'), card('g2', 'Flatmates')], loading: false, refresh: jest.fn() };
   mockGroup = { group: detail('g1', 'College gang'), refresh: jest.fn() };
-  mockTrip = { trip: { name: 'Goa in March', members: [{ user_id: 'u1' }, { user_id: 'u2' }] }, refresh: jest.fn() };
+  mockTrip = { trip: { name: 'Goa in March', members: [{ user_id: 'u1' }, { user_id: 'u2' }] }, refresh: jest.fn(), revalidate: jest.fn() };
   mockPending = { pending: [{ user_id: 'u4' }], refresh: jest.fn() };
   inviteToTrip.mockReset().mockResolvedValue(undefined);
   setParams({ id: 't1', group: 'g1' });

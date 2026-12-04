@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { toTripColor, type TripColor } from '@/theme/tokens';
+import { invalidate, TRIPS_KEY } from './query-cache';
 import { supabase } from './supabase';
 import type { GroupPerson } from './groups';
 
@@ -40,6 +41,7 @@ export async function inviteToTrip(tripId: string, userIds: string[]) {
 export async function acceptTripInvite(tripId: string): Promise<string> {
   const { data, error } = await supabase.rpc('accept_trip_invite', { t: tripId });
   if (error) throw friendly(error, "Couldn't join the trip. Check your connection and try again.");
+  invalidate(TRIPS_KEY, { refetch: false });
   return data as string;
 }
 

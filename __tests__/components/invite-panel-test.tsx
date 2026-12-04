@@ -76,7 +76,7 @@ describe('InvitePanel', () => {
     expect(screen.getByText('Anyone with the code can join Goa in March.')).toBeTruthy();
     expect(screen.getByLabelText('Invite code a 1 b 2 c 3 d 4')).toBeTruthy();
     for (const ch of ['A', '1', 'B', '2', 'C', '3', 'D', '4']) expect(screen.getAllByText(ch, { includeHiddenElements: true }).length).toBeGreaterThan(0);
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
   });
 
   it('lists who is in the huddle with when they joined', async () => {

@@ -24,7 +24,7 @@ export default function InvitePeople() {
   const me = session?.user.id;
   const { colors } = useTheme();
   const { groups, loading, refresh: refreshGroups } = useGroups(me);
-  const { trip, refresh: refreshTrip } = useTrip(id, me);
+  const { trip, revalidate: revalidateTrip } = useTrip(id, me);
   const { pending, refresh: refreshPending } = usePendingTripInvites(id);
   // The group chosen by tapping a chip; until then the one the link named, else my first.
   const [picked, setPicked] = useState<string | null>(null);
@@ -38,9 +38,9 @@ export default function InvitePeople() {
   useFocusEffect(
     useCallback(() => {
       refreshGroups();
-      refreshTrip();
+      revalidateTrip();
       refreshPending();
-    }, [refreshGroups, refreshTrip, refreshPending]),
+    }, [refreshGroups, revalidateTrip, refreshPending]),
   );
   useFocusEffect(
     useCallback(() => {

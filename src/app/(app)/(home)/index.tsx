@@ -249,7 +249,7 @@ function TripCard({
 export default function Home() {
   const { session } = useAuth();
   const { colors } = useTheme();
-  const { trips, covers, summaries, photoCounts, loading, error, refresh } = useTrips();
+  const { trips, covers, summaries, photoCounts, loading, error, revalidate } = useTrips(session?.user.id);
   const { profile, refresh: refreshProfile } = useMyProfile(session?.user.id);
   const { unread } = useActivity(session?.user.id);
   const name = profile?.display_name ?? displayName(session);
@@ -262,9 +262,10 @@ export default function Home() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
+      // Shows the cached list at once; fetches only when it's over 30s old or something changed it.
+      revalidate();
       refreshProfile();
-    }, [refresh, refreshProfile]),
+    }, [revalidate, refreshProfile]),
   );
 
   return (

@@ -6,7 +6,7 @@ import { Linking, Platform, Share } from 'react-native';
 import { addDays, formatRange, formatTripDates, today } from '@/lib/dates';
 import { router, setParams } from '../../test-utils/expo-router-mock';
 import { MEMBER, ORGANISER, TRIP_ID, destination, sessionFor, trip, tripState } from '../../test-utils/fixtures';
-import { queueResult, rpcCalls } from '../../test-utils/supabase-mock';
+import { queriesFor, queueResult, rpcCalls } from '../../test-utils/supabase-mock';
 import { mockToastShow } from '../../test-utils/ui-mocks';
 
 jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
@@ -70,13 +70,16 @@ describe('Trip screen', () => {
     jest.useRealTimers();
   });
 
-  it('loads on focus and follows live updates', async () => {
+  it('revalidates the trip on focus and reloads its stats and split on live updates', async () => {
     await render(<TripScreen />);
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(mockState.revalidate).toHaveBeenCalled();
     expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, expect.any(Function));
+    // The trip itself is kept live by the trip layout, so a live update leaves it alone.
     mockState.refresh.mockClear();
+    const loads = queriesFor('trip_stats').length;
     await act(async () => useTripLive.mock.calls[0][1]());
-    expect(mockState.refresh).toHaveBeenCalled();
+    expect(queriesFor('trip_stats')).toHaveLength(loads + 1);
+    expect(mockState.refresh).not.toHaveBeenCalled();
   });
 
   it('shows Pip and a spinner while loading', async () => {

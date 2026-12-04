@@ -57,8 +57,9 @@ describe('Photo viewer', () => {
 
   it('loads, follows live changes and captions the photo', async () => {
     await render(<PhotoViewer />);
+    expect(mockState.revalidate).toHaveBeenCalled();
     expect(mockAlbum.refresh).toHaveBeenCalled();
-    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, expect.any(Function), ['trip_photos', 'trip_members', 'trips']);
+    expect(useTripLive).toHaveBeenCalledWith(TRIP_ID, mockAlbum.refresh, ['trip_photos']);
     expect(screen.getByText(`You · Day 2 · ${short('2027-03-02')}`)).toBeTruthy();
     expect(screen.getByLabelText('Photo 2 of 3')).toBeTruthy();
   });

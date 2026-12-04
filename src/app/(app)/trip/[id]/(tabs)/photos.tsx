@@ -30,7 +30,7 @@ export default function PhotosTab() {
   const { width: windowWidth } = useWindowDimensions();
   const { session } = useAuth();
   const me = session?.user.id;
-  const { trip, loading: tripLoading, error: tripError, refresh: refreshTrip } = useTrip(id, me);
+  const { trip, loading: tripLoading, error: tripError, revalidate: revalidateTrip, refresh: refreshTrip } = useTrip(id, me);
   const { photos, loading: albumLoading, error: albumError, refresh: refreshAlbum } = useAlbum(id);
   const [chip, setChip] = useState<AlbumChip>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -38,10 +38,12 @@ export default function PhotosTab() {
   const refresh = useCallback(() => Promise.all([refreshTrip(), refreshAlbum()]), [refreshTrip, refreshAlbum]);
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      revalidateTrip();
+      refreshAlbum();
+    }, [revalidateTrip, refreshAlbum]),
   );
-  useTripLive(id, refresh, ['trip_photos', 'trip_members', 'trips']);
+  // The trip itself stays fresh from the trip layout; only the album is watched here.
+  useTripLive(id, refreshAlbum, ['trip_photos']);
 
   const { choose, progress, message } = useAlbumUpload(id, refreshAlbum);
   useRegisterPipAction('Add photos', choose);

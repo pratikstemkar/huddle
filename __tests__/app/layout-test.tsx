@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 
 import { useRegisterPipAction } from '@/components/nav/pip-action';
-import { queueResult } from '../../test-utils/supabase-mock';
+import { TRIP_ID } from '../../test-utils/fixtures';
+import { channels, queriesFor, queueResult } from '../../test-utils/supabase-mock';
 
 let mockAuth: { session: unknown; loading: boolean } = { session: null, loading: false };
 jest.mock('@/lib/auth', () => ({
@@ -177,6 +178,18 @@ describe('Tab bars', () => {
     expect(await screen.findByRole('tab', { name: 'Groups, 2 waiting' })).toBeTruthy();
   });
 
+  it("doesn't recount the invites on every navigation", async () => {
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(queriesFor('group_invites')).toHaveLength(1));
+    expect(queriesFor('trip_invites')).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Groups' }));
+    expect(await screen.findByText('Groups screen')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'You' }));
+    expect(await screen.findByText('Profile screen')).toBeTruthy();
+    expect(queriesFor('group_invites')).toHaveLength(1);
+    expect(queriesFor('trip_invites')).toHaveLength(1);
+  });
+
   it('switches between the main tabs and keeps their URLs', async () => {
     await renderRouter(routes, { initialUrl: '/' });
     expect(screen.getByRole('tab', { name: 'Trips' })).toBeSelected();
@@ -210,6 +223,21 @@ describe('Tab bars', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Plan' }));
     expect(await screen.findByText('Plan screen')).toBeTruthy();
     expect(screen).toHavePathname('/trip/abc/plan');
+  });
+
+  it('loads the trip once for the whole trip, and moving between tabs does not reload it', async () => {
+    queueResult('trips', { data: { id: TRIP_ID, name: 'Goa', status: 'planning' } });
+    await renderRouter(routes, { initialUrl: `/trip/${TRIP_ID}` });
+    await waitFor(() => expect(queriesFor('trips')).toHaveLength(1));
+    expect(queriesFor('trip_members')).toHaveLength(1);
+    // One live subscription for the trip's own tables.
+    expect(channels.filter((c) => c.name.startsWith(`trip:${TRIP_ID}`)).length).toBeGreaterThan(0);
+
+    for (const name of ['Plan', 'Split', 'Photos', 'Vote', 'Trip']) {
+      await fireEvent.press(screen.getByRole('tab', { name }));
+    }
+    expect(queriesFor('trips')).toHaveLength(1);
+    expect(queriesFor('trip_members')).toHaveLength(1);
   });
 
   it('keeps the Pip button off the trip tabs', async () => {

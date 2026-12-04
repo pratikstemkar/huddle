@@ -60,7 +60,7 @@ export function sessionFor(userId: string, name = 'Aarav Shah') {
   return { user: { id: userId, email: 'aarav@dev.test', user_metadata: { full_name: name } } } as unknown as Session;
 }
 
-/** What `useTrip` returns, with a jest mock for `refresh`. */
+/** What `useTrip` returns, with jest mocks for `refresh` (after a change) and `revalidate` (on focus). */
 export function tripState(t: TripDetail | null, extra: Partial<{ loading: boolean; error: string | null }> = {}) {
-  return { trip: t, loading: false, error: null, refresh: jest.fn(), ...extra };
+  return { trip: t, loading: false, error: null, refresh: jest.fn(), revalidate: jest.fn(), ...extra };
 }
