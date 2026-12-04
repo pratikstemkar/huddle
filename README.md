@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.svg" alt="Huddle: plan trips with your friends, together" width="100%">
+  <img src="docs/readme/banner.png" alt="Huddle: plan the trip, not the group chat. The Dates, home and Split screens of the app" width="100%">
 </p>
 
 <p align="center">
@@ -95,9 +95,23 @@ Add what you spent and who it was for. Huddle works out who owes whom, and you c
 
 Put everyone's trip photos in one shared album, sorted by day.
 
+### Not sure where to go? Start from a ready-made trip
+
+Browse ready-made trips, each with a day-by-day plan. Pick one and Huddle starts the trip with the plan already filled in.
+
+### Save your groups
+
+Save your college gang or flatmates once, then start trips with them in a tap. No more inviting the same people one by one.
+
+### Hangouts
+
+Not a whole trip? Start a hangout to find a time for dinner or a match with one of your groups.
+
 ### See changes as they happen
 
 When a friend marks their days, votes or adds a plan, you see it straight away. No refreshing, no *"did you see my message?"*.
+
+Huddle also keeps your trips on your phone, so they open straight away, even on a weak signal.
 
 ### Stay in control
 

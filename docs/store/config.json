@@ -19,9 +19,9 @@
 			"subline": "The brighter the day, the more friends can make it",
 			"screenshot": "./screens/02-dates.png",
 			"callout": {
-				"crop": [0.045, 0.332, 0.91, 0.094],
+				"crop": [0.045, 0.302, 0.91, 0.09],
 				"side": "right",
-				"y": 0.425,
+				"y": 0.395,
 				"scale": 1.15
 			}
 		},
