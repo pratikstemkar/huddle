@@ -61,6 +61,18 @@ export function bestRanges(counts: Map<Day, number>, from: Day, limit = 3): Best
   return ranges.slice(0, limit);
 }
 
+type StoredAvailability = { myDays: Day[]; counts: [Day, number][]; who: [Day, string[]][] };
+
+/** Sets and Maps don't survive `JSON.stringify`; save them as arrays. */
+function serializeAvailability(a: Availability): StoredAvailability {
+  return { myDays: [...a.myDays], counts: [...a.counts], who: [...a.who] };
+}
+
+function deserializeAvailability(raw: unknown): Availability {
+  const s = raw as Partial<StoredAvailability>;
+  return { myDays: new Set(s.myDays ?? []), counts: new Map(s.counts ?? []), who: new Map(s.who ?? []) };
+}
+
 /** Marks (`on`) or clears one of my days in `prev`, keeping counts and names in step. */
 function withMyDay(prev: Availability, day: Day, on: boolean, me: string): Availability {
   if (prev.myDays.has(day) === on) return prev;
@@ -117,7 +129,7 @@ export function useAvailability(tripId: string | undefined, me: string | undefin
       if (me) for (const [day, { on }] of pending.current) next = withMyDay(next, day, on, me);
       return next;
     }
-  });
+  }, { persist: true, serialize: serializeAvailability, deserialize: deserializeAvailability });
 
   const refresh = useCallback(async () => {
     await refreshQuery();

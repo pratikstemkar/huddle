@@ -108,6 +108,6 @@ export function useTripStats(tripId?: string) {
     const { data, error } = await supabase.from('trip_stats').select(STATS_COLUMNS).eq('trip_id', tripId!).maybeSingle();
     if (error) throw error;
     return data ? toStats(data as TripStats) : null;
-  });
+  }, { persist: true });
   return { stats: data ?? null, error: error ? "Couldn't load the trip's numbers." : null, refresh, revalidate };
 }

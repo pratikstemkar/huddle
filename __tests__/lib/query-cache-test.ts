@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { clearQueryCache, getQueryData, invalidate, setQueryData, STORAGE_PREFIX, useSharedQuery } from '@/lib/query-cache';
+import { clearQueryCache, getQueryData, invalidate, setCacheUser, setQueryData, STORAGE_PREFIX, storageKey, useSharedQuery } from '@/lib/query-cache';
 
 /** A fetcher whose calls the test settles by hand. */
 function controlled<T>() {
@@ -317,10 +317,11 @@ describe('useSharedQuery', () => {
   });
 
   describe('persist', () => {
-    const stored = (key: string) => AsyncStorage.getItem(STORAGE_PREFIX + key);
+    const stored = (key: string) => AsyncStorage.getItem(storageKey(key)!);
+    beforeEach(() => setCacheUser('u1'));
 
     it('shows saved data at once, still fetches, and saves what it fetched', async () => {
-      await AsyncStorage.setItem(STORAGE_PREFIX + 'trips:u1', JSON.stringify({ at: 1, d: ['old'] }));
+      await AsyncStorage.setItem(storageKey('trips:u1')!, JSON.stringify({ at: 1, d: ['old'] }));
       const fetcher = jest.fn().mockResolvedValue(['new']);
       const { result } = await renderHook(() => useSharedQuery<string[]>('trips:u1', fetcher, { persist: true }));
       await settle();
@@ -338,7 +339,7 @@ describe('useSharedQuery', () => {
     });
 
     it('does not let saved data overwrite a fetch that landed first', async () => {
-      await AsyncStorage.setItem(STORAGE_PREFIX + 'k', JSON.stringify({ at: 1, d: 'old' }));
+      await AsyncStorage.setItem(storageKey('k')!, JSON.stringify({ at: 1, d: 'old' }));
       const fetcher = jest.fn().mockResolvedValue('new');
       const { result } = await renderHook(() => useSharedQuery<string>('k', fetcher, { persist: true }));
       await act(() => result.current.refresh());
@@ -362,7 +363,7 @@ describe('useSharedQuery', () => {
       // A new launch: the in-memory cache is gone, the disk copy isn't.
       const data = (await stored('m'))!;
       await clearQueryCache();
-      await AsyncStorage.setItem(STORAGE_PREFIX + 'm', data);
+      await AsyncStorage.setItem(storageKey('m')!, data);
       const second = await renderHook(() => useSharedQuery('m', async () => new Map(), options));
       await settle();
       expect(second.result.current.data).toEqual(new Map([['a', 1]]));
@@ -382,8 +383,9 @@ describe('useSharedQuery', () => {
     });
 
     it('ignores corrupt saved data and storage failures', async () => {
-      await AsyncStorage.setItem(STORAGE_PREFIX + 'k', '{not json');
-      const spy = jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk full'));
+      await AsyncStorage.setItem(storageKey('k')!, '{not json');
+      // Once, not mockRestore(): the storage mock's functions are jest.fn()s, and restoring one wipes its implementation.
+      jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk full'));
       const { result } = await renderHook(() => useSharedQuery('k', async () => 'ok', { persist: true }));
       await settle();
       expect(result.current.data).toBeUndefined();
@@ -392,13 +394,55 @@ describe('useSharedQuery', () => {
         await new Promise((r) => setTimeout(r, 600));
       });
       expect(result.current).toMatchObject({ data: 'ok', error: null });
-      spy.mockRestore();
+    });
+
+    it('saves and reads nothing while signed out', async () => {
+      const theirs = storageKey('k')!;
+      await AsyncStorage.setItem(theirs, JSON.stringify({ at: 1, d: 'theirs' }));
+      setCacheUser(null);
+      expect(storageKey('k')).toBeNull();
+      const { result } = await renderHook(() => useSharedQuery('k', async () => 'anon', { persist: true }));
+      await settle();
+      expect(result.current.data).toBeUndefined();
+      await act(() => result.current.refresh());
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 600));
+      });
+      // Only what was there before: nothing written for nobody.
+      expect(await AsyncStorage.getAllKeys()).toEqual([theirs]);
+    });
+
+    it("never shows one user another user's saved data", async () => {
+      await AsyncStorage.setItem(storageKey('k')!, JSON.stringify({ at: 1, d: 'u1 data' }));
+      setCacheUser('u2');
+      const { result } = await renderHook(() => useSharedQuery('k', async () => 'u2 data', { persist: true }));
+      await settle();
+      expect(result.current.data).toBeUndefined();
+    });
+
+    it('removes saves from before data was filed per user, and keeps the rest', async () => {
+      setCacheUser(null);
+      await AsyncStorage.multiSet([
+        [STORAGE_PREFIX + 'trips:u1', '{}'],
+        [STORAGE_PREFIX + 'u1/trips:u1', '{}'],
+        ['huddle.theme', 'dark'],
+      ]);
+      setCacheUser('u1');
+      await settle();
+      expect([...(await AsyncStorage.getAllKeys())].sort()).toEqual(['huddle.cache.v1.u1/trips:u1', 'huddle.theme']);
+    });
+
+    it('drops what is in memory when another user signs straight in', async () => {
+      setQueryData('k', 'u1 data');
+      setCacheUser('u1'); // same user (a token refresh): kept
+      expect(getQueryData('k')).toBe('u1 data');
+      setCacheUser('u2');
+      expect(getQueryData('k')).toBeUndefined();
     });
 
     it('leaves clearQueryCache working when storage throws', async () => {
-      const spy = jest.spyOn(AsyncStorage, 'getAllKeys').mockRejectedValue(new Error('nope'));
+      jest.spyOn(AsyncStorage, 'getAllKeys').mockRejectedValueOnce(new Error('nope'));
       await expect(clearQueryCache()).resolves.toBeUndefined();
-      spy.mockRestore();
     });
   });
 });

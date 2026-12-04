@@ -295,6 +295,7 @@ export function useGroup(id: string | undefined, myId: string | undefined) {
         myRole: mine.role,
       };
     },
+    { persist: true },
   );
   return {
     group: data ?? null,
@@ -321,7 +322,7 @@ export function useKnownPeople() {
       avatar_color: r.avatar_color ? toTripColor(r.avatar_color) : null,
       source: r.source,
     }));
-  });
+  }, { persist: true });
   return {
     people: data ?? NO_PEOPLE,
     loading,

@@ -161,7 +161,7 @@ export function useSplit(tripId?: string, me?: string) {
       })),
       settlements: ((setRes.data ?? []) as Settlement[]).map((x) => ({ ...x, amount_minor: Number(x.amount_minor) })),
     };
-  });
+  }, { persist: true });
   const { expenses, settlements } = data ?? NO_SPLIT;
 
   const derived = useMemo(() => {

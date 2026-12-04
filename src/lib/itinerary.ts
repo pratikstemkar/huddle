@@ -156,7 +156,7 @@ export function usePlan(tripId?: string) {
       .order('created_at');
     if (error) throw error;
     return (data ?? []) as PlanItem[];
-  });
+  }, { persist: true });
   return {
     items: data ?? NO_ITEMS,
     loading,

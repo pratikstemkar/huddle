@@ -10,7 +10,7 @@ import { posthog } from '@/config/posthog';
 import { DEV_PASSWORD, devAuthEnabled } from './dev-auth';
 import { unregisterPush } from './notifications';
 import { exchangeOAuthCode, OAUTH_CALLBACK_PATH, oauthCode } from './oauth-callback';
-import { clearQueryCache } from './query-cache';
+import { clearQueryCache, setCacheUser } from './query-cache';
 import { clearSignedPhotoCache } from './signed-url-cache';
 import { supabase } from './supabase';
 
@@ -113,12 +113,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        // Before the signed-in screens mount, so they read this user's saved data.
+        setCacheUser(data.session?.user.id ?? null);
         setSession(data.session);
         if (data.session) identifyOnce(data.session);
       })
       .finally(() => setLoading(false));
 
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setCacheUser(next?.user.id ?? null);
       setSession(next);
       if (event === 'SIGNED_OUT') {
         posthog?.reset();

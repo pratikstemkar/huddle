@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { updateProfile, useMyProfile } from '@/lib/profile';
+import { setCacheUser, storageKey } from '@/lib/query-cache';
 import { queriesFor, queueResult } from '../../test-utils/supabase-mock';
 
 describe('useMyProfile', () => {
@@ -29,6 +30,7 @@ describe('useMyProfile', () => {
   });
 
   it('shows the cached profile at once on another mount and keeps it between launches', async () => {
+    setCacheUser('me');
     const row = { id: 'me', display_name: 'Aarav', avatar_url: null, avatar_color: 'iris' };
     queueResult('profiles', { data: row });
     const first = await renderHook(() => useMyProfile('me'));
@@ -37,7 +39,7 @@ describe('useMyProfile', () => {
     expect(second.result.current).toMatchObject({ loading: false, profile: row });
     second.result.current.revalidate();
     expect(queriesFor('profiles')).toHaveLength(1);
-    await waitFor(async () => expect(await AsyncStorage.getItem('huddle.cache.v1.profile:me')).toContain('Aarav'));
+    await waitFor(async () => expect(await AsyncStorage.getItem(storageKey('profile:me')!)).toContain('Aarav'));
   });
 
   it('keeps the last profile when the row comes back empty', async () => {

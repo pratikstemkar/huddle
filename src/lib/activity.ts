@@ -82,7 +82,7 @@ export function useActivity(userId: string | undefined) {
       .limit(ACTIVITY_LIMIT);
     if (error) throw error;
     return (data ?? []) as ActivityItem[];
-  });
+  }, { persist: true });
   const items = data ?? NO_ITEMS;
 
   useEffect(() => {

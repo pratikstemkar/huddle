@@ -79,7 +79,7 @@ export function useMyTripInvites() {
       from: r.from_name,
       created_at: r.created_at,
     }));
-  });
+  }, { persist: true });
   return {
     invites: data ?? NO_INVITES,
     error: error ? "Couldn't load your trip invites. Check your connection and try again." : null,
@@ -104,6 +104,6 @@ export function usePendingTripInvites(tripId: string | undefined) {
       avatar_color: r.profiles?.avatar_color ? toTripColor(r.profiles.avatar_color) : null,
       invited_at: r.created_at,
     }));
-  });
+  }, { persist: true });
   return { pending: data ?? NO_PENDING, refresh, revalidate };
 }
