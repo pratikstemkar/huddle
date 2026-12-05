@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -9,18 +10,18 @@ import { Pip } from '@/components/pip/pip';
 import { HOME_STEPS } from '@/components/tour/steps';
 import { useAutoTour, useTourTarget } from '@/components/tour/tour';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ListGroup } from '@/components/ui/list';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
-import { Text } from '@/components/ui/text';
+import { Text, type Tone } from '@/components/ui/text';
 import { useToast } from '@/components/ui/toast';
 import { nudgeSentText, nudgeTrip, useActivity } from '@/lib/activity';
 import { displayName, useAuth } from '@/lib/auth';
-import { formatRange, formatTripDates, today as todayDay, type Day } from '@/lib/dates';
+import { formatRange, formatTripDates, fromDay, today as todayDay, type Day } from '@/lib/dates';
 import { useMyProfile } from '@/lib/profile';
-import { countdown, homeChip, sortTrips, tripDates, type ChipTone } from '@/lib/trip-status';
+import { countdown, homeChip, sortTrips, tripDates, type ChipTone, type Countdown } from '@/lib/trip-status';
 import {
   leadingPlaceName,
   useTrips,
@@ -28,10 +29,10 @@ import {
   type TripCover,
   type TripSummary,
 } from '@/lib/trips';
-import { MIN_TOUCH, palette, radius, space, toTripColor, tripTints } from '@/theme/tokens';
+import { MIN_TOUCH, palette, radius, space, toTripColor, tripColors, tripTints } from '@/theme/tokens';
 import { useReducedMotion, useTheme } from '@/theme/use-theme';
 
-const CHIP_TONES: Record<ChipTone, BadgeTone> = { action: 'beak', open: 'vote', done: 'neutral' };
+const CHIP_TONES: Record<ChipTone, Tone> = { action: 'owe', open: 'iris', done: 'muted' };
 // Only the first few cards cascade in; a long list never makes the last card wait.
 const STAGGER_COUNT = 4;
 const STAGGER_MS = 40;
@@ -114,7 +115,7 @@ function HeroCard({ hero }: { hero: Hero }) {
       actions = (
         <Button
           label={nudged.has(hero.trip.id) ? 'Nudged today' : 'Nudge them'}
-          variant="beak"
+          variant="ink" size="sm"
           loading={nudging}
           disabled={nudged.has(hero.trip.id)}
           accessibilityHint="Sends a reminder to the people who haven't marked their days"
@@ -127,7 +128,7 @@ function HeroCard({ hero }: { hero: Hero }) {
       actions = (
         <Button
           label="Vote"
-          variant="beak"
+          variant="ink" size="sm"
           accessibilityHint={`Opens the vote for ${hero.trip.name}`}
           onPress={() => router.push({ pathname: '/trip/[id]/vote', params: { id: hero.trip.id, seg: 'places' } })}
         />
@@ -135,46 +136,57 @@ function HeroCard({ hero }: { hero: Hero }) {
       break;
     case 'soon':
       text = hero.text;
-      actions = <Button label="Open" variant="beak" accessibilityHint={`Opens ${hero.trip.name}`} onPress={() => openTrip(hero.trip.id)} />;
+      actions = <Button label="Open" variant="ink" size="sm" accessibilityHint={`Opens ${hero.trip.name}`} onPress={() => openTrip(hero.trip.id)} />;
       break;
     case 'empty':
       text = "No trips yet. Start one and I'll round up the gang.";
       actions = (
         <View style={styles.heroButtons}>
-          <Button label="Start a trip" variant="beak" onPress={() => router.push('/new-trip')} />
-          <Button label="Join with a code" variant="outline" size="sm" onPress={() => router.push('/join')} />
+          <Button label="Start a trip" variant="ink" size="sm" onPress={() => router.push('/new-trip')} />
+          <Button label="Join with a code" variant="secondary" size="sm" onPress={() => router.push('/join')} />
         </View>
       );
       break;
     case 'idle':
       text = "Got another trip in mind? I'll round up the gang.";
-      actions = <Button label="Start a trip" variant="beak" onPress={() => router.push('/new-trip')} />;
+      actions = <Button label="Start a trip" variant="ink" size="sm" onPress={() => router.push('/new-trip')} />;
       break;
   }
 
+  const stacked = hero.kind === 'empty';
   return (
-    <View style={[styles.hero, { backgroundColor: colors.iris }]}>
-      <View style={styles.heroBody}>
-        <Text accessibilityLiveRegion="polite" style={[styles.heroText, { color: colors.onIris }]}>
+    <View style={styles.pipLine}>
+      <View style={styles.pipRow}>
+        <Pip mood={stacked ? 'snooze' : 'idle'} size={48} scarf={colors.iris} tail={colors.beak} wavePose={!stacked} />
+        <Text accessibilityLiveRegion="polite" variant="label" tone="secondary" style={styles.pipText}>
           {text}
         </Text>
-        {actions}
+        {stacked ? null : actions}
       </View>
-      <Pip mood={hero.kind === 'empty' ? 'snooze' : 'idle'} size={92} scarf={colors.beak} tail={colors.beak} wavePose={hero.kind !== 'empty'} />
+      {stacked ? actions : null}
     </View>
   );
 }
 
+function countdownParts(cd: Countdown) {
+  if (cd?.kind === 'upcoming') return { n: String(cd.days), unit: cd.days === 1 ? 'day' : 'days' };
+  if (cd?.kind === 'during') return { n: 'Now', unit: 'on trip' };
+  return null;
+}
+
+/** A small square at the start of a trip row: the countdown, the cover photo, or the trip's tint. */
 function TripTile({ trip, cover, today }: { trip: Trip; cover?: TripCover; today: Day }) {
   const { colors } = useTheme();
   const cd = countdown(tripDates(trip), today);
-  if (cd?.kind === 'upcoming' || cd?.kind === 'during') {
-    const upcoming = cd.kind === 'upcoming';
+  const parts = countdownParts(cd);
+  if (parts) {
     return (
       <View style={[styles.tile, { backgroundColor: colors.tint.trip }]}>
-        <Text variant="number">{upcoming ? cd.days : 'Now'}</Text>
-        <Text variant="tab" tone="secondary">
-          {upcoming ? (cd.days === 1 ? 'day' : 'days') : 'on trip'}
+        <Text variant="numberXs" style={{ color: ON_TINT }}>
+          {parts.n}
+        </Text>
+        <Text variant="tab" style={{ color: ON_TINT }}>
+          {parts.unit}
         </Text>
       </View>
     );
@@ -188,33 +200,86 @@ function TripTile({ trip, cover, today }: { trip: Trip; cover?: TripCover; today
   }
   return (
     <View style={[styles.tile, { backgroundColor: tripTints[toTripColor(trip.color)] }]}>
-      <Icon name={cd?.kind === 'past' ? 'photos' : 'mountain'} size={28} color={ON_TINT} />
+      <Icon name={cd?.kind === 'past' ? 'photos' : 'mountain'} size={24} color={ON_TINT} />
     </View>
   );
 }
 
-function TripCard({
-  trip,
-  cover,
-  summary,
-  photoCount,
-  today,
-  index,
-}: {
-  trip: Trip;
-  cover?: TripCover;
-  summary?: TripSummary;
-  photoCount: number;
-  today: Day;
-  index: number;
-}) {
-  const { colors } = useTheme();
-  const reduced = useReducedMotion();
+type CardData = { trip: Trip; cover?: TripCover; summary?: TripSummary; photoCount: number; today: Day };
+
+function describeTrip({ trip, summary, photoCount, today }: CardData) {
   const dates = tripDates(trip);
   const chip = homeChip(trip, summary, photoCount, today);
   const people = summary ? (summary.members === 1 ? 'Just you' : `${summary.members} people`) : null;
   const sub = [dates ? formatRange(dates.start, dates.end) : 'Dates open', people].filter(Boolean).join(' · ');
   const label = `${trip.name}${chip ? `, ${chip.text}` : ''}${dates ? `, ${formatTripDates(dates.start, dates.end)}` : ''}`;
+  return { chip, sub, label };
+}
+
+/** The big card for the trip that's on now or coming up first. */
+function UpNext(data: CardData) {
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const { trip, cover, today } = data;
+  const { chip, sub, label } = describeTrip(data);
+  const parts = countdownParts(countdown(tripDates(trip), today));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens the trip"
+      onPress={() => openTrip(trip.id)}
+      style={({ pressed }) => [
+        styles.upNext,
+        { backgroundColor: tripColors[toTripColor(trip.color)], transform: [{ scale: pressed && !reduced ? 0.98 : 1 }] },
+      ]}>
+      {cover ? (
+        <Image source={{ uri: cover.url, cacheKey: cover.path ?? undefined }} contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
+      ) : null}
+      <LinearGradient colors={['rgba(8, 24, 32, 0)', 'rgba(8, 24, 32, 0.72)']} style={styles.scrim} pointerEvents="none" />
+      <View aria-hidden style={styles.upNextTags}>
+        <View style={styles.glassTag}>
+          <Text variant="calloutStrong" style={styles.onPhoto}>
+            {parts?.n === 'Now' ? 'On now' : 'Up next'}
+          </Text>
+        </View>
+        {chip?.tone === 'action' ? (
+          <View style={[styles.glassTag, { backgroundColor: colors.beak }]}>
+            <Text variant="calloutStrong" tone="onBeak">
+              {chip.text}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <View aria-hidden style={styles.upNextBody}>
+        <View style={styles.upNextText}>
+          <Text variant="number" numberOfLines={2} style={styles.onPhoto}>
+            {trip.name}
+          </Text>
+          <Text variant="callout" numberOfLines={1} style={styles.onPhotoSoft}>
+            {sub}
+          </Text>
+        </View>
+        {parts ? (
+          <View style={styles.upNextCount}>
+            <Text variant="title" style={{ color: colors.beak }}>
+              {parts.n}
+            </Text>
+            <Text variant="badge" style={styles.onPhotoSoft}>
+              {parts.n === 'Now' ? parts.unit : `${parts.unit} to go`}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+function TripRow({ index, ...data }: CardData & { index: number }) {
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const { trip, cover, today } = data;
+  const { chip, sub, label } = describeTrip(data);
   return (
     <Animated.View
       entering={reduced || index >= STAGGER_COUNT ? undefined : FadeInDown.delay(index * STAGGER_MS).duration(260)}
@@ -224,26 +289,31 @@ function TripCard({
         accessibilityLabel={label}
         accessibilityHint="Opens the trip"
         onPress={() => openTrip(trip.id)}
-        style={({ pressed }) => [
-          styles.card,
-          { backgroundColor: colors.card, borderColor: colors.line, transform: [{ scale: pressed && !reduced ? 0.98 : 1 }] },
-        ]}>
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
         <View aria-hidden>
           <TripTile trip={trip} cover={cover} today={today} />
         </View>
-        <View style={styles.cardBody}>
-          <Text variant="cardTitle" numberOfLines={2}>
+        <View style={styles.rowBody}>
+          <Text variant="bodyStrong" numberOfLines={2}>
             {trip.name}
           </Text>
           <Text variant="caption" tone="secondary" numberOfLines={1}>
             {sub}
           </Text>
-          {chip ? <Badge label={chip.text} tone={CHIP_TONES[chip.tone]} /> : null}
         </View>
-        <Icon name="chevronRight" size={20} color={colors.textSecondary} />
+        {chip ? (
+          <Text variant="caption" tone={CHIP_TONES[chip.tone]} style={styles.chip} numberOfLines={2}>
+            {chip.text}
+          </Text>
+        ) : null}
+        <Icon name="chevronRight" size={16} color={colors.textMuted} strokeWidth={2.5} />
       </Pressable>
     </Animated.View>
   );
+}
+
+function todayLabel(day: Day) {
+  return fromDay(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
 export default function Home() {
@@ -256,6 +326,9 @@ export default function Home() {
   const today = todayDay();
   const hero = useMemo(() => homeHero(trips, summaries, today), [trips, summaries, today]);
   const sorted = useMemo(() => sortTrips(trips, today), [trips, today]);
+  // Trips are sorted on-now first, then soonest, so the first one with a countdown is the one coming up.
+  const next = sorted.find((t) => countdownParts(countdown(tripDates(t), today)));
+  const rest = next ? sorted.filter((t) => t !== next) : sorted;
   const firstLoad = loading && trips.length === 0;
   const bell = useTourTarget('home.bell');
   useAutoTour('home', HOME_STEPS, !firstLoad);
@@ -268,15 +341,17 @@ export default function Home() {
     }, [revalidate, revalidateProfile]),
   );
 
+  const data = (t: Trip): CardData => ({ trip: t, cover: covers.get(t.id), summary: summaries.get(t.id), photoCount: photoCounts.get(t.id) ?? 0, today });
+
   return (
     <Screen withNav>
       <View style={styles.page}>
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text variant="callout" tone="secondary">
-              Hey {name.split(' ')[0]}
+            <Text variant="caption" tone="secondary" style={styles.date}>
+              {todayLabel(today)}
             </Text>
-            <Text variant="title">Where to next?</Text>
+            <Text variant="title">Trips</Text>
           </View>
           <Pressable
             {...bell}
@@ -284,9 +359,9 @@ export default function Home() {
             accessibilityLabel={unread > 0 ? `Activity, ${unread} unread` : 'Activity'}
             accessibilityHint="Invites, nudges and locked plans"
             onPress={() => router.push('/activity')}
-            style={styles.avatar}>
-            <Icon name="bell" size={24} color={colors.text} />
-            {unread > 0 ? <View style={[styles.unread, { backgroundColor: colors.iris, borderColor: colors.bg }]} /> : null}
+            style={[styles.avatar, { backgroundColor: colors.fill }]}>
+            <Icon name="bell" size={20} color={colors.text} />
+            {unread > 0 ? <View style={[styles.unread, { backgroundColor: colors.danger, borderColor: colors.fill }]} /> : null}
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -309,9 +384,13 @@ export default function Home() {
           <HeroCard hero={hero} />
         )}
 
+        {!firstLoad && next ? <UpNext {...data(next)} /> : null}
+
         {!firstLoad ? (
           <View style={styles.list}>
-            <Text variant="heading">Your trips</Text>
+            <Text variant="heading" style={styles.sectionTitle}>
+              Your trips
+            </Text>
             {error ? (
               <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
                 {error}
@@ -325,17 +404,13 @@ export default function Home() {
                 </Text>
               </Card>
             ) : null}
-            {sorted.map((t, i) => (
-              <TripCard
-                key={t.id}
-                trip={t}
-                cover={covers.get(t.id)}
-                summary={summaries.get(t.id)}
-                photoCount={photoCounts.get(t.id) ?? 0}
-                today={today}
-                index={i}
-              />
-            ))}
+            {rest.length > 0 ? (
+              <ListGroup inset={space.s14 + TILE + space.md}>
+                {rest.map((t, i) => (
+                  <TripRow key={t.id} {...data(t)} index={i} />
+                ))}
+              </ListGroup>
+            ) : null}
           </View>
         ) : null}
 
@@ -345,28 +420,34 @@ export default function Home() {
   );
 }
 
+const TILE = 52;
+
 const styles = StyleSheet.create({
-  page: { gap: space.s18 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  page: { gap: space.s20 },
+  header: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s10 },
   headerText: { flex: 1, gap: space.xxs },
-  unread: { position: 'absolute', top: 9, right: 10, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  date: { fontWeight: '600' },
+  unread: { position: 'absolute', top: 10, right: 11, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   avatar: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
-  hero: {
-    borderRadius: radius.xl,
-    paddingVertical: space.s18,
-    paddingLeft: space.s20,
-    paddingRight: space.s18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-  },
-  heroBody: { flex: 1, gap: space.s10, alignItems: 'flex-start' },
-  heroText: { fontSize: 15, lineHeight: 21, fontWeight: '500' },
-  heroButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  pipLine: { gap: space.s10 },
+  pipRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  pipText: { flex: 1, fontWeight: '400' },
+  heroButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingLeft: 48 + space.md },
   loading: { alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl },
-  list: { gap: space.listGap },
+  upNext: { height: 228, borderRadius: radius.card, overflow: 'hidden', boxShadow: '0 12px 30px rgba(14, 40, 60, 0.18)' },
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 140 },
+  upNextTags: { position: 'absolute', top: space.s14, left: space.s14, right: space.s14, flexDirection: 'row', gap: space.sm },
+  glassTag: { height: 28, paddingHorizontal: space.md, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(23, 26, 47, 0.32)' },
+  upNextBody: { position: 'absolute', left: space.s18, right: space.s18, bottom: space.lg, flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
+  upNextText: { flex: 1, gap: space.xs },
+  upNextCount: { alignItems: 'flex-end' },
+  onPhoto: { color: '#FFFFFF' },
+  onPhotoSoft: { color: 'rgba(255, 255, 255, 0.86)' },
+  list: { gap: space.sm },
+  sectionTitle: { marginHorizontal: space.xs },
   empty: { gap: space.sm },
-  card: { borderWidth: 1, borderRadius: radius.card, padding: space.s14, flexDirection: 'row', alignItems: 'center', gap: space.s14 },
-  cardBody: { flex: 1, minWidth: 0, gap: space.xs },
-  tile: { width: 64, height: 64, borderRadius: radius.tileLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.s14, paddingVertical: space.s10 },
+  rowBody: { flex: 1, minWidth: 0, gap: space.xxs },
+  chip: { fontWeight: '600', maxWidth: 110, textAlign: 'right' },
+  tile: { width: TILE, height: TILE, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 });
