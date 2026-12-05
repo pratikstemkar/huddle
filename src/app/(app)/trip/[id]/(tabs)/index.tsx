@@ -104,7 +104,7 @@ function Hero({ trip }: { trip: TripDetail }) {
       entering={reduced ? undefined : FadeInDown.springify().damping(16)}
       style={[styles.hero, { paddingTop: insets.top + space.sm, backgroundColor: tripColors[key] }]}>
       {cover?.photoUrl ? <PlacePhoto place={cover} style={StyleSheet.absoluteFill} accessible={false} /> : null}
-      {!cover?.photoUrl ? <Pip size={120} shades wavePose scarf={tripColors.beak} style={styles.heroPip} /> : null}
+      {!cover?.photoUrl ? <Pip size={88} shades wavePose scarf={tripColors.beak} style={{ ...styles.heroPip, top: insets.top + 64 }} /> : null}
       <LinearGradient colors={['rgba(20, 14, 10, 0.35)', 'rgba(20, 14, 10, 0)']} style={styles.scrimTop} pointerEvents="none" />
       <LinearGradient colors={['rgba(20, 14, 10, 0)', 'rgba(20, 14, 10, 0.72)']} style={styles.scrimBottom} pointerEvents="none" />
       <View style={styles.heroBar}>
@@ -399,14 +399,14 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   content: { gap: space.s20, paddingHorizontal: space.screenX, paddingTop: space.s20 },
   hero: { minHeight: 300, justifyContent: 'space-between', overflow: 'hidden' },
-  heroPip: { position: 'absolute', right: -6, bottom: 54, opacity: 0.95 },
+  heroPip: { position: 'absolute', right: space.lg },
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0, height: 120 },
   scrimBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 170 },
   heroBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg },
   heroBarRight: { flexDirection: 'row', alignItems: 'center', gap: space.s10 },
   glass: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, backgroundColor: GLASS, alignItems: 'center', justifyContent: 'center' },
   faces: { height: MIN_TOUCH, paddingHorizontal: space.s6, borderRadius: MIN_TOUCH / 2, backgroundColor: GLASS, justifyContent: 'center' },
-  heroBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.s20, paddingBottom: space.s20, paddingTop: space.xxxl },
+  heroBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.s20, paddingBottom: space.s20, paddingTop: 108 },
   heroText: { flex: 1, gap: space.xxs },
   onPhoto: { color: '#FFFFFF' },
   onPhotoSoft: { color: 'rgba(255, 255, 255, 0.9)' },

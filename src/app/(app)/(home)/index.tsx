@@ -182,10 +182,8 @@ function TripTile({ trip, cover, today }: { trip: Trip; cover?: TripCover; today
   if (parts) {
     return (
       <View style={[styles.tile, { backgroundColor: colors.tint.trip }]}>
-        <Text variant="numberXs" style={{ color: ON_TINT }}>
-          {parts.n}
-        </Text>
-        <Text variant="tab" style={{ color: ON_TINT }}>
+        <Text variant="numberXs">{parts.n}</Text>
+        <Text variant="tab" tone="secondary">
           {parts.unit}
         </Text>
       </View>
@@ -297,7 +295,7 @@ function TripRow({ index, ...data }: CardData & { index: number }) {
           <Text variant="bodyStrong" numberOfLines={2}>
             {trip.name}
           </Text>
-          <Text variant="caption" tone="secondary" numberOfLines={1}>
+          <Text variant="caption" tone="secondary" numberOfLines={2}>
             {sub}
           </Text>
         </View>
@@ -448,6 +446,6 @@ const styles = StyleSheet.create({
   empty: { gap: space.sm },
   row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.s14, paddingVertical: space.s10 },
   rowBody: { flex: 1, minWidth: 0, gap: space.xxs },
-  chip: { fontWeight: '600', maxWidth: 110, textAlign: 'right' },
+  chip: { fontWeight: '600', maxWidth: 96, textAlign: 'right' },
   tile: { width: TILE, height: TILE, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 });
