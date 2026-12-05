@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRegisterPipAction } from '@/components/nav/pip-action';
 import { Pip } from '@/components/pip/pip';
 import { Button } from '@/components/ui/button';
+import { ListGroup } from '@/components/ui/list';
 import { SpeechCard } from '@/components/ui/speech-card';
 import { Text } from '@/components/ui/text';
 import { useDestinations, type Destination } from '@/lib/destinations';
@@ -64,6 +65,24 @@ export function PlacesPanel({ trip, me, header }: Props) {
   const memberCount = trip.members.length;
   const top = d.list.reduce((n, p) => Math.max(n, p.voteCount), 0);
   const pip = placesPipLine(trip, d.list, me);
+  const isLeading = (dest: Destination) => top > 0 && dest.voteCount === top;
+  // The first leading place with a photo gets the big photo card; the rest are rows in one group.
+  const heroPlace = d.list.find((dest) => isLeading(dest) && (dest.photoUrl || dest.image_path));
+  const others = d.list.filter((dest) => dest !== heroPlace);
+  const card = (dest: Destination, look: { hero?: boolean; flat?: boolean }) => (
+    <PlaceVoteCard
+      key={dest.id}
+      destination={dest}
+      names={names}
+      memberCount={memberCount}
+      leading={isLeading(dest)}
+      readOnly={locked}
+      canRemove={dest.created_by === me || isOrganiser}
+      onVote={() => d.toggleVote(dest.id)}
+      onRemove={() => d.remove(dest.id)}
+      {...look}
+    />
+  );
 
   return (
     <>
@@ -90,21 +109,12 @@ export function PlacesPanel({ trip, me, header }: Props) {
               </Text>
             </View>
           ) : (
-            d.list.map((dest) => (
-              <PlaceVoteCard
-                key={dest.id}
-                destination={dest}
-                names={names}
-                memberCount={memberCount}
-                leading={top > 0 && dest.voteCount === top}
-                readOnly={locked}
-                canRemove={dest.created_by === me || isOrganiser}
-                onVote={() => d.toggleVote(dest.id)}
-                onRemove={() => d.remove(dest.id)}
-              />
-            ))
+            <>
+              {heroPlace ? card(heroPlace, { hero: true }) : null}
+              {others.length > 0 ? <ListGroup>{others.map((dest) => card(dest, { flat: true }))}</ListGroup> : null}
+            </>
           )}
-          {!locked ? <Button variant="suggest" label="Suggest a place" onPress={suggest} /> : null}
+          {!locked ? <Button variant="secondary" icon="plus" label="Suggest a place" onPress={suggest} /> : null}
         </View>
       )}
 
