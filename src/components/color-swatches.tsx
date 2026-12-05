@@ -13,8 +13,9 @@ function Swatch({ color, selected, onPress }: { color: TripColor; selected: bool
       accessibilityLabel={TRIP_COLOR_NAMES[color]}
       aria-checked={selected}
       onPress={onPress}
-      style={[styles.swatch, { backgroundColor: tripColors[color], borderColor: selected ? colors.ink : colors.card }]}
-    />
+      style={[styles.swatch, { borderColor: selected ? colors.ink : 'transparent' }]}>
+      <View style={[styles.fill, { backgroundColor: tripColors[color] }]} />
+    </Pressable>
   );
 }
 
@@ -31,5 +32,6 @@ export function ColorSwatches({ value, onChange }: { value: TripColor | null; on
 
 const styles = StyleSheet.create({
   swatches: { flexDirection: 'row', gap: space.s10 },
-  swatch: { flex: 1, maxWidth: 56, aspectRatio: 1, borderRadius: 999, borderWidth: 4 },
+  swatch: { flex: 1, maxWidth: 52, aspectRatio: 1, borderRadius: 999, borderWidth: 2, padding: 3 },
+  fill: { flex: 1, borderRadius: 999 },
 });

@@ -21,23 +21,19 @@ import { createTripFromTemplate, nightsLabel, shiftPlan, useCatalogItinerary } f
 import { nightsBetween } from '@/lib/dates';
 import { posthogLogger } from '@/lib/posthog-logger';
 import { createTrip, updateTrip } from '@/lib/trips';
-import { radius, space, tripColors, type TintArea, type TripColor } from '@/theme/tokens';
+import { areaColors, radius, space, tripColors, type TripColor } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 type DatesChoice = 'vote' | 'fixed';
 
-function OptionCard({
+function OptionRow({
   title,
   sub,
-  icon,
-  area,
   selected,
   onPress,
 }: {
   title: string;
   sub: string;
-  icon: IconName;
-  area: TintArea;
   selected: boolean;
   onPress: () => void;
 }) {
@@ -49,20 +45,14 @@ function OptionCard({
       accessibilityHint={sub}
       aria-checked={selected}
       onPress={onPress}
-      style={[
-        styles.option,
-        { backgroundColor: colors.card },
-        selected ? { borderWidth: 2, borderColor: colors.iris, padding: 11, paddingHorizontal: 15 } : { borderWidth: 1, borderColor: colors.line },
-      ]}>
-      <View style={[styles.optionIcon, { backgroundColor: colors.tint[area] }]}>
-        <Icon name={icon} size={20} />
-      </View>
+      style={({ pressed }) => [styles.option, pressed && { backgroundColor: colors.fill }]}>
       <View style={styles.optionText}>
-        <Text variant="label">{title}</Text>
+        <Text variant="bodyStrong">{title}</Text>
         <Text variant="caption" tone="secondary">
           {sub}
         </Text>
       </View>
+      <View aria-hidden style={[styles.radio, selected ? { borderWidth: 7, borderColor: colors.iris } : { borderColor: colors.lineStrong }]} />
     </Pressable>
   );
 }
@@ -87,9 +77,9 @@ function close() {
 function TemplateCard({ title, sub, onChange }: { title: string; sub: string; onChange: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.option, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }]}>
-      <View style={[styles.optionIcon, { backgroundColor: colors.tint.plan }]}>
-        <Icon name="plan" size={20} />
+    <View style={[styles.option, styles.templateCard, { backgroundColor: colors.card }]}>
+      <View style={[styles.optionIcon, { backgroundColor: areaColors.plan }]}>
+        <Icon name="plan" size={18} color="#FFFFFF" strokeWidth={2.4} />
       </View>
       <View style={styles.optionText}>
         <Text variant="label">{title}</Text>
@@ -105,6 +95,7 @@ function TemplateCard({ title, sub, onChange }: { title: string; sub: string; on
 export default function NewTrip() {
   // Started from a group's card or details: the trip is linked to that group.
   // Started from a ready-made plan (`template`): the dates follow the plan's length and the plan is copied in.
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ group?: string; template?: string }>();
   const groupId = typeof params.group === 'string' && params.group ? params.group : null;
   const templateId = typeof params.template === 'string' && params.template ? params.template : undefined;
@@ -247,7 +238,7 @@ export default function NewTrip() {
           <Text variant="title" style={styles.flex}>
             Start a new trip
           </Text>
-          <Pip mood="hmm" size={76} tilt={5} scarf={tripColors[color]} />
+          <Pip mood="hmm" size={64} tilt={5} scarf={tripColors[color]} />
         </View>
 
         {plan ? (
@@ -288,7 +279,9 @@ export default function NewTrip() {
         />
 
         <View style={styles.group}>
-          <Text variant="calloutStrong">Pick a colour</Text>
+          <Text variant="caption" tone="secondary" style={styles.label}>
+            Pick a colour
+          </Text>
           <ColorSwatches value={color} onChange={setColor} />
           <Text variant="caption" tone="secondary">
             Pip wears it, and so does the trip card.
@@ -297,7 +290,9 @@ export default function NewTrip() {
 
         {plan ? (
           <View style={styles.group}>
-            <Text variant="calloutStrong">When do you start?</Text>
+            <Text variant="caption" tone="secondary" style={styles.label}>
+              When do you start?
+            </Text>
             <DateRangePicker
               nights={plan.nights}
               value={range}
@@ -318,24 +313,23 @@ export default function NewTrip() {
           </View>
         ) : (
         <View style={styles.group}>
-          <Text variant="calloutStrong">Dates</Text>
-          <View accessibilityRole="radiogroup" style={styles.group}>
-            <OptionCard
+          <Text variant="caption" tone="secondary" style={styles.label}>
+            Dates
+          </Text>
+          <View accessibilityRole="radiogroup" style={[styles.radioGroup, { backgroundColor: colors.card }]}>
+            <OptionRow
               title="Let the group vote"
               sub="Everyone marks the days they're free"
-              icon="vote"
-              area="vote"
               selected={dates === 'vote'}
               onPress={() => {
                 setDates('vote');
                 setDatesError(null);
               }}
             />
-            <OptionCard
+            <View aria-hidden style={[styles.separator, { backgroundColor: colors.separator }]} />
+            <OptionRow
               title="I already know"
               sub="Set the dates yourself"
-              icon="plan"
-              area="plan"
               selected={dates === 'fixed'}
               onPress={() => setDates('fixed')}
             />
@@ -368,15 +362,19 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   flex: { flex: 1 },
   group: { gap: space.s10 },
+  label: { fontWeight: '600', marginHorizontal: space.xs },
   option: {
     minHeight: 64,
-    borderRadius: radius.lg,
-    paddingVertical: space.md,
+    paddingVertical: space.s10,
     paddingHorizontal: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
-  optionIcon: { width: 40, height: 40, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center' },
+  templateCard: { borderRadius: radius.md },
+  radioGroup: { borderRadius: radius.md, overflow: 'hidden' },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2 },
+  optionIcon: { width: 30, height: 30, borderRadius: radius.iconSm, alignItems: 'center', justifyContent: 'center' },
   optionText: { flex: 1, gap: space.xxs },
 });

@@ -25,7 +25,7 @@ export function Card({ style, variant = 'default', color, onPress, chevron, chil
   const hero = variant === 'hero';
   const base: StyleProp<ViewStyle> = [
     hero ? styles.hero : styles.card,
-    hero ? { backgroundColor: color ?? colors.iris } : { backgroundColor: colors.card, borderColor: colors.line },
+    { backgroundColor: hero ? (color ?? colors.iris) : colors.card },
     chevron && styles.row,
   ];
   const content = (
@@ -57,7 +57,7 @@ export function Card({ style, variant = 'default', color, onPress, chevron, chil
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.card, borderWidth: 1, padding: space.lg },
-  hero: { borderRadius: radius.xl, padding: space.s20 },
+  card: { borderRadius: radius.group, padding: space.lg },
+  hero: { borderRadius: radius.card, padding: space.s20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s14 },
 });

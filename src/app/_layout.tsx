@@ -1,9 +1,4 @@
-import {
-  BricolageGrotesque_600SemiBold,
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/bricolage-grotesque';
+import { BricolageGrotesque_800ExtraBold, useFonts } from '@expo-google-fonts/bricolage-grotesque';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -32,7 +27,7 @@ function RootStack() {
   const { scheme, colors } = useTheme();
   const { loaded: themeLoaded } = useThemePreference();
   const { seen: introSeen, loaded: introLoaded, markSeen } = useIntroSeen();
-  const [fontsLoaded] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
+  const [fontsLoaded] = useFonts({ BricolageGrotesque_800ExtraBold });
   const ready = fontsLoaded && !loading && themeLoaded && introLoaded;
 
   // Anyone who has signed in on this device knows the app: no intro after they sign out.

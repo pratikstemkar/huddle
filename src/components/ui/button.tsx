@@ -35,9 +35,9 @@ export type ButtonProps = {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const SIZES: Record<ButtonSize, { height: number; radius: number; paddingX: number; text: 'bodyStrong' | 'label' | 'calloutStrong' }> = {
-  lg: { height: 56, radius: 28, paddingX: space.xl, text: 'bodyStrong' },
-  md: { height: 52, radius: 26, paddingX: space.xl, text: 'label' },
-  sm: { height: 44, radius: 22, paddingX: space.s18, text: 'calloutStrong' },
+  lg: { height: 50, radius: 25, paddingX: space.xl, text: 'bodyStrong' },
+  md: { height: 46, radius: 23, paddingX: space.s20, text: 'label' },
+  sm: { height: 40, radius: 20, paddingX: space.lg, text: 'calloutStrong' },
 };
 
 /** Text that reads on a custom fill: the trip colour's own pairing, else the ink used on light fills. */
@@ -53,8 +53,9 @@ function look(variant: ButtonVariant, colors: Colors, color?: string): { bg: str
     case 'ink':
       return { bg: colors.ink, fg: colors.onInk };
     case 'outline':
-    case 'secondary':
       return { bg: colors.card, fg: colors.text, border: { borderWidth: 1, borderColor: colors.lineStrong } };
+    case 'secondary':
+      return { bg: colors.fill, fg: colors.text };
     // The ink variants sit on a beak (yellow) ground, which stays yellow in dark mode, so they use onBeak, not text.
     case 'outlineInk':
       return { bg: 'transparent', fg: colors.onBeak, border: { borderWidth: 2, borderColor: colors.onBeak } };
@@ -106,7 +107,7 @@ export function Button({
   const shape: ViewStyle = suggest
     ? tall
       ? { minHeight: 110, borderRadius: 22, paddingHorizontal: space.lg }
-      : { minHeight: 52, borderRadius: radius.card, paddingHorizontal: space.xl }
+      : { minHeight: 50, borderRadius: radius.group, paddingHorizontal: space.xl }
     : { minHeight: s.height, borderRadius: s.radius, paddingHorizontal: s.paddingX };
 
   return (
@@ -117,6 +118,7 @@ export function Button({
       aria-busy={!!loading}
       aria-disabled={disabled || undefined}
       disabled={disabled}
+      hitSlop={s.height < 44 ? (44 - s.height) / 2 : undefined}
       onPressIn={() => !disabled && press(0.96)}
       onPressOut={() => press(1)}
       onPress={() => {
