@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { fonts } from '@/theme/tokens';
 import { useReducedMotion } from '@/theme/use-theme';
 import { Layer, StaticLayer, type Frame } from './layer';
 import { ease, type MotionSpec, type Track } from './motion';
@@ -323,7 +322,7 @@ export function Pip({
         ? ZS.map((spec, i) =>
             still && i > 0 ? null : (
               <Layer key={`z${i}`} frame={frame} pivot={[92, 7]} spec={still ? null : spec} rest={still ? Z_STILL : HIDDEN} runKey={key}>
-                <SvgText x={92} y={20} fontFamily={fonts.display} fontWeight="700" fontSize={i === 0 ? 18 : 14} fill={EFFECT}>
+                <SvgText x={92} y={20} fontWeight="800" fontSize={i === 0 ? 18 : 14} fill={EFFECT}>
                   z
                 </SvgText>
               </Layer>

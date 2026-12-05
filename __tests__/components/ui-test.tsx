@@ -100,9 +100,9 @@ describe('Button', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Noop' }));
   });
 
-  it('fills primary buttons with iris, a 56pt pill by default', async () => {
+  it('fills primary buttons with iris, a 50pt pill by default', async () => {
     await render(<Button label="A" />);
-    expect(flat(screen.getByRole('button', { name: 'A' }))).toMatchObject({ backgroundColor: light.iris, minHeight: 56, borderRadius: 28 });
+    expect(flat(screen.getByRole('button', { name: 'A' }))).toMatchObject({ backgroundColor: light.iris, minHeight: 50, borderRadius: 25 });
     expect(flat(screen.getByText('A')).color).toBe(light.onIris);
   });
 
@@ -117,8 +117,8 @@ describe('Button', () => {
   });
 
   it.each([
-    ['md', 52, 26],
-    ['sm', 44, 22],
+    ['md', 46, 23],
+    ['sm', 40, 20],
   ] as const)('sizes %s buttons', async (size, height, r) => {
     await render(<Button label="Z" size={size} />);
     expect(flat(screen.getByRole('button', { name: 'Z' }))).toMatchObject({ minHeight: height, borderRadius: r });
@@ -135,13 +135,13 @@ describe('Button', () => {
 
   it('keeps beak buttons small', async () => {
     await render(<Button label="Nudge them" variant="beak" />);
-    expect(flat(screen.getByRole('button', { name: 'Nudge them' })).minHeight).toBe(44);
+    expect(flat(screen.getByRole('button', { name: 'Nudge them' })).minHeight).toBe(40);
   });
 
   it('draws the dashed suggest button with a plus, and a tall version', async () => {
     await render(<Button label="Suggest a place" variant="suggest" />);
     const btn = screen.getByRole('button', { name: 'Suggest a place' });
-    expect(flat(btn)).toMatchObject({ backgroundColor: 'transparent', borderWidth: 2, borderStyle: 'dashed', borderColor: light.dashed, minHeight: 52 });
+    expect(flat(btn)).toMatchObject({ backgroundColor: 'transparent', borderWidth: 2, borderStyle: 'dashed', borderColor: light.dashed, minHeight: 50 });
     expect(flat(screen.getByText('Suggest a place')).color).toBe(light.irisText);
     await render(<Button label="Add photos" variant="suggest" tall icon="camera" />);
     expect(flat(screen.getByRole('button', { name: 'Add photos' })).minHeight).toBe(110);
@@ -152,9 +152,10 @@ describe('Button', () => {
     expect(flat(screen.getByRole('button', { name: 'Add to calendar' }))).toMatchObject({ backgroundColor: 'transparent', borderWidth: 2, borderColor: light.ink });
   });
 
-  it('styles outline (secondary) and ghost buttons', async () => {
+  it('styles secondary, outline and ghost buttons', async () => {
     await render(<Button label="S" variant="secondary" />);
-    expect(flat(screen.getByRole('button', { name: 'S' }))).toMatchObject({ backgroundColor: light.card, borderWidth: 1, borderColor: light.lineStrong });
+    expect(flat(screen.getByRole('button', { name: 'S' }))).toMatchObject({ backgroundColor: light.fill });
+    expect(flat(screen.getByRole('button', { name: 'S' })).borderWidth).toBeUndefined();
     await render(<Button label="O" variant="outline" />);
     expect(flat(screen.getByRole('button', { name: 'O' }))).toMatchObject({ backgroundColor: light.card, borderColor: light.lineStrong });
     await render(<Button label="G" variant="ghost" icon={<RNText>★</RNText>} />);
@@ -179,13 +180,14 @@ describe('Card', () => {
       </Card>,
     );
     expect(screen.getByText('Inside')).toBeTruthy();
-    expect(flat(screen.getByTestId('card'))).toMatchObject({ backgroundColor: light.card, borderColor: light.line, borderRadius: 24, padding: 1 });
+    expect(flat(screen.getByTestId('card'))).toMatchObject({ backgroundColor: light.card, borderRadius: 18, padding: 1 });
+    expect(flat(screen.getByTestId('card')).borderWidth).toBeUndefined();
   });
 
   it('draws a borderless hero card in a colour', async () => {
     await render(<Card testID="hero" variant="hero" color={light.beak} />);
     const style = flat(screen.getByTestId('hero'));
-    expect(style).toMatchObject({ backgroundColor: light.beak, borderRadius: 28, padding: 20 });
+    expect(style).toMatchObject({ backgroundColor: light.beak, borderRadius: 24, padding: 20 });
     expect(style.borderWidth).toBeUndefined();
   });
 
@@ -211,13 +213,13 @@ describe('Icon', () => {
 });
 
 describe('IconButton', () => {
-  it('is a 44pt labelled button in card or iris', async () => {
+  it('is a 44pt labelled button in fill or iris', async () => {
     const onPress = jest.fn();
     await render(<IconButton icon="back" accessibilityLabel="Back to trips" onPress={onPress} />);
     const back = screen.getByRole('button', { name: 'Back to trips' });
     await fireEvent.press(back);
     expect(onPress).toHaveBeenCalled();
-    expect(flat(back)).toMatchObject({ width: 44, height: 44, borderRadius: 22, backgroundColor: light.card, borderColor: light.line });
+    expect(flat(back)).toMatchObject({ width: 44, height: 44, borderRadius: 22, backgroundColor: light.fill });
     await render(<IconButton icon="plus" variant="iris" accessibilityLabel="Invite people" />);
     expect(flat(screen.getByRole('button', { name: 'Invite people' })).backgroundColor).toBe(light.iris);
   });
@@ -305,18 +307,18 @@ describe('Input', () => {
     const field = screen.getByLabelText('What should we call it?');
     await fireEvent.changeText(field, 'Goa');
     expect(onChangeText).toHaveBeenCalledWith('Goa');
-    expect(flat(field)).toMatchObject({ borderColor: light.danger, minHeight: 56, borderRadius: 20 });
+    expect(flat(field)).toMatchObject({ borderColor: light.danger, minHeight: 56, borderRadius: 16 });
     expect(screen.getByText('Give it a name')).toBeTruthy();
   });
 
   it('rings the field in iris while focused', async () => {
     await render(<Input label="Name" />);
     const field = screen.getByLabelText('Name');
-    expect(flat(field)).toMatchObject({ borderWidth: 1, borderColor: light.lineStrong });
+    expect(flat(field)).toMatchObject({ borderWidth: 0 });
     await fireEvent(field, 'focus');
     expect(flat(screen.getByLabelText('Name'))).toMatchObject({ borderWidth: 2, borderColor: light.iris });
     await fireEvent(screen.getByLabelText('Name'), 'blur');
-    expect(flat(screen.getByLabelText('Name')).borderWidth).toBe(1);
+    expect(flat(screen.getByLabelText('Name')).borderWidth).toBe(0);
   });
 });
 
@@ -391,7 +393,7 @@ describe('Segmented', () => {
 
   it('renders a tab per option and marks the selected one', async () => {
     await render(<Segmented options={[...options]} value="mine" onChange={jest.fn()} />);
-    expect(JSON.stringify(screen.toJSON())).toContain(`"backgroundColor":"${light.track}"`);
+    expect(JSON.stringify(screen.toJSON())).toContain(`"backgroundColor":"${light.fill}"`);
     expect(flat(screen.getByRole('tab', { name: 'My days' })).backgroundColor).toBe(light.card);
     expect(screen.getByRole('tab', { name: 'My days' })).toBeSelected();
     expect(screen.getByRole('tab', { name: 'Everyone' })).not.toBeSelected();

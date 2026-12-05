@@ -21,10 +21,12 @@ export function Input({ label, error, containerStyle, trailing, style, onFocus, 
     ? { borderWidth: 2, borderColor: colors.danger, paddingHorizontal: 17 }
     : focused
       ? { borderWidth: 2, borderColor: colors.iris, paddingHorizontal: 17 }
-      : { borderWidth: 1, borderColor: colors.lineStrong };
+      : { borderWidth: 0, paddingHorizontal: 19 };
   return (
     <View style={[styles.wrap, containerStyle]}>
-      <Text variant="calloutStrong">{label}</Text>
+      <Text variant="caption" tone="secondary" style={styles.label}>
+        {label}
+      </Text>
       <View style={styles.row}>
         <TextInput
           accessibilityLabel={accessibilityLabel ?? label}
@@ -53,6 +55,7 @@ export function Input({ label, error, containerStyle, trailing, style, onFocus, 
 
 const styles = StyleSheet.create({
   wrap: { gap: space.sm },
+  label: { fontWeight: '600', marginHorizontal: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  input: { flex: 1, minWidth: 0, minHeight: 56, paddingHorizontal: space.s18, borderRadius: radius.lg, fontSize: 17 },
+  input: { flex: 1, minWidth: 0, minHeight: 56, paddingHorizontal: space.s18, borderRadius: radius.md, fontSize: 17, fontWeight: '600' },
 });

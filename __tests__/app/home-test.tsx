@@ -4,7 +4,7 @@ import { Share } from 'react-native';
 import { router } from '../../test-utils/expo-router-mock';
 import { queueResult, rpcCalls } from '../../test-utils/supabase-mock';
 import { mockToastShow } from '../../test-utils/ui-mocks';
-import { addDays, formatRange, formatTripDates, today } from '@/lib/dates';
+import { addDays, formatRange, formatTripDates, fromDay, today } from '@/lib/dates';
 import type { Trip, TripCover, TripSummary } from '@/lib/trips';
 
 jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
@@ -70,10 +70,11 @@ describe('Home', () => {
     leadingPlaceName.mockResolvedValue(null);
   });
 
-  it('greets me by first name and loads trips on focus', async () => {
+  it("shows today's date over the title and loads trips on focus", async () => {
     await render(<Home />);
-    expect(screen.getByText('Hey Aarav')).toBeTruthy();
-    expect(screen.getByText('Where to next?')).toBeTruthy();
+    const date = fromDay(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    expect(screen.getByText(date)).toBeTruthy();
+    expect(screen.getByText('Trips')).toBeTruthy();
     expect(screen.getByText('A', { includeHiddenElements: true })).toBeTruthy();
     expect(mockTrips.revalidate).toHaveBeenCalled();
     expect(mockProfile.revalidate).toHaveBeenCalled();
@@ -82,7 +83,6 @@ describe('Home', () => {
   it('uses the name from my profile once it loads', async () => {
     mockProfile.profile = { id: 'u1', display_name: 'Ravi Kumar', avatar_url: null, avatar_color: 'iris' };
     await render(<Home />);
-    expect(screen.getByText('Hey Ravi')).toBeTruthy();
     expect(screen.getByText('R', { includeHiddenElements: true })).toBeTruthy();
   });
 
@@ -125,7 +125,10 @@ describe('Home', () => {
 
     const pondy = formatTripDates(upcoming.locked_start!, upcoming.locked_end!);
     expect(screen.getByRole('button', { name: `Pondy, Planning days, ${pondy}` })).toBeTruthy();
-    expect(screen.getByText(`${formatRange(upcoming.locked_start!, upcoming.locked_end!)} · 5 people`)).toBeTruthy();
+    // Pondy is the next trip, so it gets the big "Up next" card, which reads as one button.
+    expect(screen.getByText('Up next', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(`${formatRange(upcoming.locked_start!, upcoming.locked_end!)} · 5 people`, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('days to go', { includeHiddenElements: true })).toBeTruthy();
 
     const coorg = formatTripDates(past.locked_start!, past.locked_end!);
     expect(screen.getByRole('button', { name: `Coorg, Done · 48 photos, ${coorg}` })).toBeTruthy();
@@ -228,6 +231,6 @@ describe('Home', () => {
   it('falls back to Traveller without a session', async () => {
     mockSession = null;
     await render(<Home />);
-    expect(screen.getByText('Hey Traveller')).toBeTruthy();
+    expect(screen.getByText('T', { includeHiddenElements: true })).toBeTruthy();
   });
 });

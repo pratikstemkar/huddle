@@ -41,9 +41,9 @@ export function Segmented<T extends string>({ options, value, onChange, style, s
     <View
       accessibilityRole="tablist"
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-      style={[styles.wrap, small ? [styles.small, { borderColor: colors.line }] : { backgroundColor: colors.track }, style]}>
+      style={[styles.wrap, small ? [styles.small, { borderColor: colors.line }] : { backgroundColor: colors.fill }, style]}>
       {slot > 0 ? (
-        <Animated.View pointerEvents="none" style={[styles.indicator, small && styles.indicatorSmall, { width: slot, backgroundColor: small ? colors.tint.vote : colors.card }, indicator]} />
+        <Animated.View pointerEvents="none" style={[styles.indicator, small ? styles.indicatorSmall : styles.indicatorRaised, { width: slot, backgroundColor: small ? colors.tint.vote : colors.card }, indicator]} />
       ) : null}
       {options.map((o) => {
         const on = o.value === value;
@@ -68,11 +68,12 @@ export function Segmented<T extends string>({ options, value, onChange, style, s
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', height: 48, borderRadius: radius.card, padding: PAD },
+  wrap: { flexDirection: 'row', height: 40, borderRadius: radius.sm, padding: PAD },
+  indicatorRaised: { boxShadow: '0 1px 3px rgba(23, 26, 47, 0.14)' },
   small: { height: 40, borderRadius: radius.lg, borderWidth: 1 },
   indicatorSmall: { borderRadius: radius.md },
   itemSmall: { borderRadius: radius.md },
   smallText: { fontWeight: '600' },
-  indicator: { position: 'absolute', top: PAD, bottom: PAD, left: 0, borderRadius: radius.lg },
-  item: { flex: 1, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
+  indicator: { position: 'absolute', top: PAD, bottom: PAD, left: 0, borderRadius: radius.iconSm },
+  item: { flex: 1, borderRadius: radius.iconSm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
 });
