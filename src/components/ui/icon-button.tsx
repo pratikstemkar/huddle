@@ -31,7 +31,7 @@ export function IconButton({ icon, accessibilityLabel, onPress, variant = 'card'
       }}
       style={({ pressed }) => [
         styles.base,
-        iris ? { backgroundColor: pressed ? colors.irisPressed : colors.iris } : { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+        iris ? { backgroundColor: pressed ? colors.irisPressed : colors.iris } : { backgroundColor: colors.fill },
         pressed && !iris && { opacity: 0.7 },
         style,
       ]}>

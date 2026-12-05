@@ -17,6 +17,10 @@ export type Colors = {
   lineStrong: string;
   dashed: string;
   track: string;
+  /** Quiet filled surfaces: secondary buttons, icon buttons, segmented tracks. */
+  fill: string;
+  /** Hairline between rows in a grouped list. */
+  separator: string;
   /** The knob of an on/off switch, on or off. */
   thumb: string;
   text: string;
@@ -41,15 +45,17 @@ export type Colors = {
 };
 
 const light: Colors = {
-  bg: '#F4F5FB',
+  bg: '#F2F2F7',
   card: '#FFFFFF',
-  line: '#E4E6F1',
-  lineStrong: '#D5D8E8',
+  line: '#E3E4EC',
+  lineStrong: '#D2D4E0',
   dashed: '#B9BDD6',
-  track: '#E4E6F1',
+  track: '#E3E4EC',
+  fill: '#E4E5EE',
+  separator: 'rgba(60, 60, 67, 0.12)',
   thumb: '#FFFFFF',
   text: '#171A2F',
-  textSecondary: '#5A5F7A',
+  textSecondary: '#62667D',
   textMuted: '#8A8FA8',
   iris: '#5257E8',
   irisPressed: '#4449D6',
@@ -64,18 +70,20 @@ const light: Colors = {
   danger: '#C62D3A',
   cheek: '#FF9FB2',
   overlay: 'rgba(23, 26, 47, 0.45)',
-  navGlass: 'rgba(255, 255, 255, 0.88)',
-  heat: ['#ECEDF6', '#C7C9FA', '#8E92F0', '#5257E8'],
+  navGlass: 'rgba(255, 255, 255, 0.84)',
+  heat: ['#F2F2F7', '#E2E3FB', '#C7C9FA', '#5257E8'],
   tint: { trip: '#FFF1CC', vote: '#E9EAFF', plan: '#FFE9D6', split: '#DDF5EE', photos: '#FFE3EA' },
 };
 
 const dark: Colors = {
-  bg: '#10121F',
-  card: '#1B1E33',
+  bg: '#0B0C14',
+  card: '#1A1C2C',
   line: '#343857',
   lineStrong: '#454A6E',
   dashed: '#4A4F75',
   track: '#262A45',
+  fill: '#262A45',
+  separator: 'rgba(235, 235, 245, 0.12)',
   thumb: '#F1F2FA',
   text: '#F1F2FA',
   textSecondary: '#B9BDD6',
@@ -93,7 +101,7 @@ const dark: Colors = {
   danger: '#FF7A85',
   cheek: '#FF9FB2',
   overlay: 'rgba(0, 0, 0, 0.6)',
-  navGlass: 'rgba(27, 30, 51, 0.88)',
+  navGlass: 'rgba(26, 28, 44, 0.84)',
   heat: ['#24283F', '#363A7A', '#5A5EC4', '#8286FF'],
   tint: { trip: '#3A3220', vote: '#2A2D5C', plan: '#3D2A1F', split: '#173A35', photos: '#3D2230' },
 };
@@ -179,10 +187,13 @@ export const radius = {
   xs: 4,
   badgeSm: 9,
   badge: 10,
+  iconSm: 8,
   sm: 12,
   tile: 14,
   md: 16,
   tileLg: 18,
+  /** A grouped list of rows. */
+  group: 18,
   lg: 20,
   pill44: 22,
   card: 24,
@@ -203,20 +214,18 @@ export const speechRadius = {
 
 export const fonts = {
   wordmark: 'BricolageGrotesque_800ExtraBold',
-  display: 'BricolageGrotesque_700Bold',
-  displayMedium: 'BricolageGrotesque_600SemiBold',
 } as const;
 
-/** Titles and numbers use Bricolage. Body text uses the system font so dynamic type and browser zoom behave. */
+/** Everything uses the system font so dynamic type and browser zoom behave. Titles and numbers are heavy and tight. */
 export const type = {
-  hero: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, letterSpacing: -0.88 },
-  display: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.8 },
-  title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.68 },
-  titleSm: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.56 },
-  heading: { fontFamily: fonts.displayMedium, fontSize: 20, lineHeight: 26 },
-  number: { fontFamily: fonts.display, fontSize: 24, lineHeight: 26 },
-  numberSm: { fontFamily: fonts.display, fontSize: 20, lineHeight: 22 },
-  numberXs: { fontFamily: fonts.display, fontSize: 18, lineHeight: 20 },
+  hero: { fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1.1 },
+  display: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -1 },
+  title: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.85 },
+  titleSm: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6 },
+  heading: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.3 },
+  number: { fontSize: 24, lineHeight: 28, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  numberSm: { fontSize: 20, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  numberXs: { fontSize: 18, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   bodyLg: { fontSize: 17, lineHeight: 25 },
   cardTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   body: { fontSize: 16, lineHeight: 24 },

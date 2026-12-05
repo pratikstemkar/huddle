@@ -15,7 +15,7 @@ import { useGroups } from '@/lib/groups';
 import { useTripLive } from '@/lib/realtime';
 import { usePendingTripInvites } from '@/lib/trip-invites';
 import { inviteLink, inviteMessage, useTrip, type TripMember } from '@/lib/trips';
-import { fonts, radius, space, toTripColor, tripColors } from '@/theme/tokens';
+import { radius, space, toTripColor, tripColors } from '@/theme/tokens';
 import { useReducedMotion, useTheme } from '@/theme/use-theme';
 
 const COPIED_MS = 1800;
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   titles: { gap: space.xs, alignItems: 'center' },
   code: { flexDirection: 'row', gap: space.s6, alignSelf: 'stretch', justifyContent: 'center' },
   letter: { flex: 1, maxWidth: 44, height: 56, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center' },
-  letterText: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32 },
+  letterText: { fontSize: 26, lineHeight: 32, fontWeight: '800' },
   actions: { flexDirection: 'row', gap: space.s10, alignSelf: 'stretch' },
   action: { flex: 1, paddingHorizontal: space.sm },
   section: { gap: space.s10 },

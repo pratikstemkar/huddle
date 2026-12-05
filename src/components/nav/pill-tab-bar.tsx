@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTourTarget } from '@/components/tour/tour';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { MAX_CONTENT_WIDTH, NAV_BOTTOM, NAV_HEIGHT, NAV_INSET, radius, shadow, space, tripColors } from '@/theme/tokens';
+import { MAX_CONTENT_WIDTH, NAV_BOTTOM, NAV_HEIGHT, NAV_INSET, shadow, space, tripColors } from '@/theme/tokens';
 import { useReducedMotion, useTheme } from '@/theme/use-theme';
 
 export type PillTab = { name: string; label: string; icon: IconName; /** A count shown on the icon; hidden at 0. */ badge?: number };
@@ -113,8 +113,8 @@ export function PillTabBar({ tabs, trailing, accessibilityLabel, tourPrefix }: P
           accessibilityLabel={accessibilityLabel}
           style={[
             styles.pill,
-            { backgroundColor: colors.navGlass, borderColor: colors.line, boxShadow: shadow[scheme].nav },
-            Platform.OS === 'web' && ({ backdropFilter: 'blur(18px)' } as object),
+            { backgroundColor: colors.navGlass, boxShadow: shadow[scheme].nav },
+            Platform.OS === 'web' && ({ backdropFilter: 'blur(24px) saturate(1.6)' } as object),
           ]}
           onLayout={(e: LayoutChangeEvent) => setPillWidth(e.nativeEvent.layout.width)}>
           {slotWidth > 0 && (
@@ -148,9 +148,9 @@ const PILL_PAD = 4;
 const styles = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, paddingHorizontal: NAV_INSET, flexDirection: 'row', alignItems: 'center', gap: space.navGap },
-  pill: { flex: 1, height: NAV_HEIGHT, padding: 4, borderWidth: 1, borderRadius: radius.nav, flexDirection: 'row' },
-  highlight: { position: 'absolute', top: PILL_PAD, bottom: PILL_PAD, left: 0, borderRadius: radius.xl },
+  pill: { flex: 1, height: NAV_HEIGHT, padding: PILL_PAD, borderRadius: NAV_HEIGHT / 2, flexDirection: 'row' },
+  highlight: { position: 'absolute', top: PILL_PAD, bottom: PILL_PAD, left: 0, borderRadius: NAV_HEIGHT / 2 - PILL_PAD },
   badge: { position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 10, lineHeight: 12, fontWeight: '700', color: '#171A2F' },
-  item: { flex: 1, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', gap: space.xxs },
+  item: { flex: 1, borderRadius: NAV_HEIGHT / 2 - PILL_PAD, alignItems: 'center', justifyContent: 'center', gap: space.xxs },
 });
