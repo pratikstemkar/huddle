@@ -105,7 +105,7 @@ git tag v1.1.0 && git push && git push --tags
 The release runs on a tag, so the commit must be on `main` first. Workflows:
 
 - `android.yml` builds the APK (arm64 by default), verifies the embedded update fingerprint, checks the size against `scripts/perf/apk-baseline.json` and publishes the release. Also runs by hand from the Actions tab. On a tag, its `announce` job then notifies everyone (see below).
-- `update.yml` publishes the bundle to EAS Update on the `production` branch.
+- `update.yml` publishes the bundle to EAS Update on the `production` branch, then asks for it the way a phone does and fails if it doesn't come back. Phones ask for the `production` *channel* (`expo-channel-name` in `app.json`), which must exist and point at the `production` branch. Set it up once with `bunx eas-cli channel:create production` and check it with `bunx eas-cli channel:view production`. Without the channel, updates publish fine but no phone ever receives one.
 - `rollback.yml` retracts a bad update. Run it from the same tag the live APK was built from.
 
 Repository settings: variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_URL` (the hosted web app, `https://huddletrips.vercel.app`; release builds fall back to it when empty), `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` (analytics and error reports; off when either is empty), and secrets `EXPO_TOKEN` and `RELEASE_ANNOUNCE_SECRET`. An update only reaches an APK with the same runtime version (a fingerprint of the native app), so adding a native module or changing a plugin needs a new APK, not an update. The two PostHog variables are part of that fingerprint too: after changing one, release a new APK. After a first good build, record its size with `node scripts/perf/apk-size.mjs <apk> --update` and commit the baseline.
@@ -114,7 +114,7 @@ Repository settings: variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_URL` (t
 
 After the release is published and that commit's OTA Update run has succeeded, the `announce` job calls `announce_release()` in the database. Everyone with Huddle on an Android phone gets a push and an Activity item (unless they turned off **App updates** on the You tab). The message depends on each person's newest phone:
 
-- **Same runtime version as the release:** the OTA reaches it. "Huddle X.Y.Z is ready. Close Huddle and open it again to get the update." Tapping it opens the app.
+- **Same runtime version as the release:** the OTA reaches it. "Huddle X.Y.Z is ready. Tap to install it now." Tapping it downloads the update and restarts the app into it (or just opens the app when it's already up to date). Builds from before 1.7 just open the app.
 - **Different or unknown runtime version:** that phone needs the new APK. "Huddle X.Y.Z needs a new download." Tapping it opens the GitHub release page.
 
 Phones report their runtime version when they register for push. Ones registered by an app from before this feature have none, so they get the APK message until they open an update that has it.

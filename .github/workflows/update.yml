@@ -138,6 +138,32 @@ jobs:
             echo "UPDATE_MESSAGE_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # Ask for the update exactly as an installed build does. Publishing goes to
+      # a branch, but phones ask for the `production` channel (app.json's
+      # expo-channel-name). With no channel, or one pointing at another branch,
+      # the publish succeeds while every phone hears 404 "no update", forever.
+      # Failing here also stops the APK workflow announcing the release.
+      - name: Check phones receive the update
+        if: steps.publish.outputs.branch == 'production'
+        env:
+          RUNTIME: ${{ steps.runtime.outputs.version }}
+        run: |
+          url=$(node -p "require('./app.json').expo.updates.url")
+          channel=$(node -p "require('./app.json').expo.updates.requestHeaders['expo-channel-name']")
+          version=$(node -p "require('./app.json').expo.version")
+          status=$(curl -sS -o "$RUNNER_TEMP/manifest" -w '%{http_code}' "$url" \
+            -H 'expo-platform: android' -H 'expo-protocol-version: 1' \
+            -H "expo-runtime-version: $RUNTIME" -H "expo-channel-name: $channel" \
+            -H 'accept: multipart/mixed,application/expo+json,application/json')
+          if [ "$status" != "200" ]; then
+            echo "::error title=Phones cannot get this update::The update server answered HTTP $status for channel '$channel', runtime $RUNTIME: $(head -c 300 "$RUNNER_TEMP/manifest"). Check the channel exists and points at the 'production' branch: 'bunx eas-cli channel:view $channel'. To create it: 'bunx eas-cli channel:create $channel'."
+            exit 1
+          fi
+          if ! grep -q "\"version\":\"$version\"" "$RUNNER_TEMP/manifest"; then
+            echo "::error title=Phones get an older update::Channel '$channel' serves an update, but not $version. It probably points at another branch: 'bunx eas-cli channel:view $channel'."
+            exit 1
+          fi
+
       # Best-effort bookkeeping: the rollback workflow's `republish` mode takes
       # a group id and nothing else records one. A failure here must not mark a
       # successful publish as failed.
