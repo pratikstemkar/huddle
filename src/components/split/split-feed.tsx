@@ -25,7 +25,7 @@ type Props = {
 export function SplitFeed({ items, names, me, currency, isOrganiser, onEditExpense, onUndoSettlement }: Props) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
+    <View style={[styles.card, { backgroundColor: colors.card }]}>
       {items.map((item, i) => {
         const last = i === items.length - 1;
         if (item.kind === 'expense') {
@@ -101,7 +101,7 @@ function Row({ tile, title, subtitle, amount, last, onPress, hint }: RowProps) {
       <Text variant="label">{amount}</Text>
     </>
   );
-  const rowStyle = [styles.row, !last && { borderBottomWidth: 1, borderBottomColor: colors.line }];
+  const rowStyle = [styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }];
   if (!onPress) {
     return (
       <View accessible accessibilityLabel={label} style={rowStyle}>
@@ -122,7 +122,7 @@ function Row({ tile, title, subtitle, amount, last, onPress, hint }: RowProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, paddingVertical: space.xs, paddingHorizontal: space.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: 64 },
+  card: { borderRadius: radius.group, paddingLeft: space.s14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.s10, paddingRight: space.s14, minHeight: 60 },
   middle: { flex: 1, minWidth: 0, gap: space.xxs },
 });

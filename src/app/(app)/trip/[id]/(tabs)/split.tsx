@@ -114,18 +114,16 @@ export default function SplitTab() {
         <Text variant="callout" tone="secondary" numberOfLines={2}>
           {`${trip.name} · ${formatMoney(split.spent, currency)} spent`}
         </Text>
-        <View style={styles.header}>
-          <Text variant="title" style={styles.headerTitle}>
-            Split
-          </Text>
-          <Button
-            label="Add expense"
-            size="sm"
-            icon={<Icon name="plus" size={18} color={colors.onIris} />}
-            onPress={addExpense}
-            style={styles.add}
-          />
-        </View>
+        <Text variant="title">Split</Text>
+      </View>
+
+      {!empty && !split.error ? <BalanceCard net={net} currency={currency} cheer={cheer} /> : null}
+
+      <View style={styles.actions}>
+        <Button label="Add expense" icon={<Icon name="plus" size={18} color={colors.onIris} />} onPress={addExpense} style={styles.action} />
+        {!empty && !split.error && net !== 0 ? (
+          <Button label="Settle up" variant="secondary" onPress={settle} accessibilityHint="Record a payment" style={styles.action} />
+        ) : null}
       </View>
 
       {split.error ? (
@@ -146,13 +144,15 @@ export default function SplitTab() {
         </Card>
       ) : !split.error ? (
         <>
-          <BalanceCard net={net} currency={currency} onSettle={settle} cheer={cheer} />
           {split.lines ? <MyLines owedToMe={split.lines.owedToMe} iOwe={split.lines.iOwe} names={names} currency={currency} /> : null}
           {undoError ? (
             <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
               {undoError}
             </Text>
           ) : null}
+          <Text variant="heading" style={styles.section}>
+            Expenses
+          </Text>
           <SplitFeed
             items={feed}
             names={names}
@@ -170,11 +170,11 @@ export default function SplitTab() {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
-  content: { gap: space.lg },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  content: { gap: space.s18 },
   headerBlock: { gap: space.xs },
-  headerTitle: { flex: 1, minWidth: 0 },
-  add: { paddingHorizontal: space.lg },
+  actions: { flexDirection: 'row', gap: space.s10 },
+  action: { flex: 1, paddingHorizontal: space.md },
+  section: { marginHorizontal: space.xs, marginBottom: -space.s10 },
   empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
   emptyText: { textAlign: 'center' },
 });
