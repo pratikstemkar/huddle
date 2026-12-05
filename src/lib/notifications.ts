@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import { supabase } from './supabase';
+import { installUpdateNow } from './use-update-check';
 
 /** Must match ANDROID_CHANNEL in supabase/functions/send-push/push.ts. */
 export const ANDROID_CHANNEL = 'default';
@@ -157,10 +158,17 @@ export function safeAppPath(url: unknown): string | null {
 /** Where Huddle's APKs are published. The only site a notification may open. */
 export const RELEASES_URL = 'https://github.com/pratikstemkar/huddle/releases/';
 
-/** What tapping a notification opens: a screen in the app, or a release page in the browser. */
-export type NotificationTarget = { app: string } | { web: string };
+/**
+ * The link of a release this phone takes over the air. A query on the home screen rather than a route
+ * of its own, so builds that predate it just open the app instead of landing on "not found".
+ */
+export const UPDATE_PATH = '/?update=1';
+
+/** What tapping a notification opens: a screen in the app, a release page in the browser, or the new update. */
+export type NotificationTarget = { app: string } | { web: string } | { update: true };
 
 export function notificationTarget(url: unknown): NotificationTarget | null {
+  if (url === UPDATE_PATH) return { update: true };
   const path = safeAppPath(url);
   if (path) return { app: path };
   if (typeof url === 'string' && url.startsWith(RELEASES_URL) && !/\s/.test(url)) return { web: url };
@@ -171,7 +179,12 @@ export function notificationTarget(url: unknown): NotificationTarget | null {
 export function openNotificationTarget(url: unknown) {
   const target = notificationTarget(url);
   if (!target) return;
-  if ('app' in target) router.push(target.app as Href);
+  if ('update' in target) {
+    // Restarts into the update; with nothing to install, the home screen is where the tap leads.
+    void installUpdateNow().then((restarting) => {
+      if (!restarting) router.push('/');
+    });
+  } else if ('app' in target) router.push(target.app as Href);
   else Linking.openURL(target.web).catch(() => {});
 }
 
