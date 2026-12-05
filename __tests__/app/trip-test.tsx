@@ -31,7 +31,8 @@ const { addTripToCalendar } = require('@/lib/calendar') as { addTripToCalendar: 
 const TripScreen = require('@/app/(app)/trip/[id]/(tabs)/index').default as () => React.JSX.Element;
 const setString = Clipboard.setStringAsync as jest.Mock;
 
-const pipSays = (text: string) => screen.getByText(`Pip says ${text}`);
+// Pip's next step for the trip, shown under "Next step" with its one button.
+const pipSays = (text: string) => screen.getByText(text);
 
 const SEEN = `huddle.lockedSeen.${TRIP_ID}`;
 

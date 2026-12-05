@@ -162,6 +162,15 @@ export function toTripColor(key: string | null | undefined): TripColor {
   return LEGACY_TRIP_COLORS[key] ?? 'iris';
 }
 
+/** The solid square behind each trip area's icon in a list row. White icons sit on these; same in both modes. */
+export const areaColors: Readonly<Record<TintArea, string>> = {
+  trip: '#5257E8',
+  vote: '#5257E8',
+  plan: '#D9622F',
+  split: '#0B7A6C',
+  photos: '#C93D6E',
+};
+
 export const space = {
   xxs: 2,
   xs: 4,

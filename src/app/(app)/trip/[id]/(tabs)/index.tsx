@@ -1,6 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useRegisterPipAction } from '@/components/nav/pip-action';
@@ -13,12 +15,10 @@ import { forgetLockedSeen, hasSeenLocked, markLockedSeen } from '@/components/tr
 import { useShareOrCopy } from '@/components/trip/share';
 import { AvatarStack } from '@/components/ui/avatar-stack';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import type { IconName } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
-import { IconTile } from '@/components/ui/icon-tile';
+import { ICON_ROW_INSET, ListGroup, ListRow } from '@/components/ui/list';
 import { Screen } from '@/components/ui/screen';
-import { SpeechCard } from '@/components/ui/speech-card';
 import { Text, type Tone } from '@/components/ui/text';
 import { useToast } from '@/components/ui/toast';
 import { nudgeSentText, nudgeTrip } from '@/lib/activity';
@@ -29,7 +29,8 @@ import { useSplit } from '@/lib/split';
 import { countdown, pipNext, tripDates, votedCount, type PipAction } from '@/lib/trip-status';
 import { photosCardText, planCardText, splitCardText, useTripStats } from '@/lib/trip-stats';
 import { planMessage, useTrip, type TripDetail } from '@/lib/trips';
-import { radius, space, toTripColor, tripColors, tripTints, type TintArea } from '@/theme/tokens';
+import { PlacePhoto } from '@/components/place-photo';
+import { areaColors, MIN_TOUCH, space, toTripColor, tripColors, type TintArea } from '@/theme/tokens';
 import { useReducedMotion, useTheme } from '@/theme/use-theme';
 import { useTripId } from '@/components/nav/trip-id';
 
@@ -48,103 +49,151 @@ function openSheet(id: string, sheet: 'invite' | 'lock' | 'suggest' | 'settings'
   router.push({ pathname: `/trip/[id]/${sheet}`, params: { id } } as never);
 }
 
-function Header({ trip }: { trip: TripDetail }) {
-  const { colors } = useTheme();
-  const n = trip.members.length;
-  const invite = useTourTarget('trip.invite');
-  return (
-    <View style={styles.header}>
-      <IconButton icon="back" accessibilityLabel="Back to your trips" onPress={goBack} />
-      <View {...invite} style={styles.headerRight}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${n} ${n === 1 ? 'person' : 'people'} in the huddle`}
-          accessibilityHint="Opens the invite code and who's joined"
-          onPress={() => openSheet(trip.id, 'invite')}
-          hitSlop={6}>
-          <AvatarStack
-            people={trip.members.map((m) => ({ name: m.display_name, url: m.avatar_url, color: m.avatar_color }))}
-            ring={colors.bg}
-            max={4}
-          />
-        </Pressable>
-        <IconButton icon="plus" variant="iris" accessibilityLabel="Invite people" onPress={() => openSheet(trip.id, 'invite')} style={styles.plus} />
-      </View>
-    </View>
-  );
-}
+const GLASS = 'rgba(255, 255, 255, 0.28)';
+const glassBlur = Platform.OS === 'web' ? ({ backdropFilter: 'blur(16px)' } as object) : null;
 
-function Hero({ trip }: { trip: TripDetail }) {
-  const { colors } = useTheme();
-  const reduced = useReducedMotion();
-  const key = toTripColor(trip.color);
+/** What the hero says under the trip name, and whether tapping it should open the dates calendar. */
+function heroLines(trip: TripDetail) {
   const dates = tripDates(trip);
   const n = trip.members.length;
-
-  let title: string;
-  let sub: string;
   if (dates) {
-    title = countdownHeadline(countdown(dates, today())) ?? formatRange(dates.start, dates.end);
-    sub = `${formatRange(dates.start, dates.end)} · ${peopleText(n)}`;
-  } else if (trip.bestDays.length > 0) {
-    const best = trip.bestDays[0];
-    title = formatRange(best.start, best.end);
-    sub = `Best days so far · ${trip.availabilityCount} of ${n} marked`;
-  } else {
-    title = 'When can you go?';
-    sub = trip.availabilityCount === 0 ? 'Nobody has marked their days yet' : `${trip.availabilityCount} of ${n} have marked their free days`;
+    return {
+      title: countdownHeadline(countdown(dates, today())) ?? formatRange(dates.start, dates.end),
+      sub: `${formatRange(dates.start, dates.end)} · ${peopleText(n)}`,
+      open: false,
+    };
   }
+  if (trip.bestDays.length > 0) {
+    const best = trip.bestDays[0];
+    return { title: formatRange(best.start, best.end), sub: `Best days so far · ${trip.availabilityCount} of ${n} marked`, open: true };
+  }
+  return {
+    title: 'When can you go?',
+    sub: trip.availabilityCount === 0 ? 'Nobody has marked their days yet' : `${trip.availabilityCount} of ${n} have marked their free days`,
+    open: true,
+  };
+}
 
-  const body = (
-    <>
-      <View style={styles.heroText}>
-        <Text variant="calloutStrong" tone="onBeak" numberOfLines={1} style={styles.kicker}>
-          {trip.name}
-        </Text>
-        <Text variant={title.length > 7 ? 'title' : 'display'} tone="onBeak" numberOfLines={2}>
-          {title}
-        </Text>
-        <Text variant="callout" tone="onBeak" numberOfLines={2}>
-          {sub}
-        </Text>
-      </View>
-      <Pip size={104} shades wavePose scarf={tripColors[key]} style={styles.heroPip} />
-    </>
+/** The full-bleed header: the place photo (or the trip colour), back, the huddle's faces and invite, then the name. */
+function Hero({ trip }: { trip: TripDetail }) {
+  const reduced = useReducedMotion();
+  const insets = useSafeAreaInsets();
+  const invite = useTourTarget('trip.invite');
+  const key = toTripColor(trip.color);
+  const n = trip.members.length;
+  const { title, sub, open } = heroLines(trip);
+  const cover = trip.destinations.find((d) => d.id === trip.locked_destination_id) ?? trip.destinations.find((d) => d.photoUrl);
+  const label = `${trip.name}. ${title}. ${sub}`;
+
+  const text = (
+    <View style={styles.heroText}>
+      <Text variant="calloutStrong" numberOfLines={1} style={styles.onPhotoSoft}>
+        {title}
+      </Text>
+      <Text variant="title" numberOfLines={2} style={styles.onPhoto}>
+        {trip.name}
+      </Text>
+      <Text variant="callout" numberOfLines={2} style={styles.onPhotoSoft}>
+        {sub}
+      </Text>
+    </View>
   );
 
   return (
-    <Animated.View entering={reduced ? undefined : FadeInDown.springify().damping(16)}>
-      {dates ? (
-        <View style={[styles.hero, { backgroundColor: colors.beak }]} accessible accessibilityLabel={`${trip.name}. ${title}. ${sub}`}>
-          {body}
+    <Animated.View
+      entering={reduced ? undefined : FadeInDown.springify().damping(16)}
+      style={[styles.hero, { paddingTop: insets.top + space.sm, backgroundColor: tripColors[key] }]}>
+      {cover?.photoUrl ? <PlacePhoto place={cover} style={StyleSheet.absoluteFill} accessible={false} /> : null}
+      {!cover?.photoUrl ? <Pip size={120} shades wavePose scarf={tripColors.beak} style={styles.heroPip} /> : null}
+      <LinearGradient colors={['rgba(20, 14, 10, 0.35)', 'rgba(20, 14, 10, 0)']} style={styles.scrimTop} pointerEvents="none" />
+      <LinearGradient colors={['rgba(20, 14, 10, 0)', 'rgba(20, 14, 10, 0.72)']} style={styles.scrimBottom} pointerEvents="none" />
+      <View style={styles.heroBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to your trips" onPress={goBack} hitSlop={4} style={[styles.glass, glassBlur]}>
+          <Icon name="back" size={22} color="#FFFFFF" />
+        </Pressable>
+        <View {...invite} style={styles.heroBarRight}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${n} ${n === 1 ? 'person' : 'people'} in the huddle`}
+            accessibilityHint="Opens the invite code and who's joined"
+            onPress={() => openSheet(trip.id, 'invite')}
+            hitSlop={6}
+            style={[styles.faces, glassBlur]}>
+            <AvatarStack
+              people={trip.members.map((m) => ({ name: m.display_name, url: m.avatar_url, color: m.avatar_color }))}
+              ring="rgba(0, 0, 0, 0.15)"
+              max={4}
+            />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Invite people" onPress={() => openSheet(trip.id, 'invite')} hitSlop={4} style={[styles.glass, glassBlur]}>
+            <Icon name="plus" size={20} color="#FFFFFF" strokeWidth={2.4} />
+          </Pressable>
         </View>
-      ) : (
+      </View>
+      {open ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${trip.name}. ${title}. ${sub}`}
+          accessibilityLabel={label}
           accessibilityHint="Opens the calendar to mark and compare free days"
           onPress={() => openTab(trip.id, 'vote', 'dates')}
-          style={({ pressed }) => [styles.hero, { backgroundColor: tripTints[key] }, pressed && { opacity: 0.9 }]}>
-          {body}
+          style={({ pressed }) => [styles.heroBottom, pressed && { opacity: 0.85 }]}>
+          {text}
+          <Icon name="chevronRight" size={20} color="#FFFFFF" />
         </Pressable>
+      ) : (
+        <View style={styles.heroBottom} accessible accessibilityLabel={label}>
+          {text}
+        </View>
       )}
     </Animated.View>
   );
 }
 
-type TileProps = { title: string; sub: string; icon: IconName; area: TintArea; tone?: Tone; strong?: boolean; onPress: () => void };
-
-function Tile({ title, sub, icon, area, tone = 'secondary', strong, onPress }: TileProps) {
+/** Three steps a trip goes through: dates, place, lock. Worked out from the trip, nothing stored. */
+function Progress({ trip }: { trip: TripDetail }) {
+  const { colors } = useTheme();
+  const locked = trip.status === 'locked';
+  const steps = [
+    { done: locked || !!tripDates(trip), doneText: 'Dates set', todo: 'Pick dates' },
+    { done: locked, doneText: 'Place picked', todo: 'Pick the place' },
+    { done: locked, doneText: 'Locked in', todo: 'Lock it in' },
+  ];
+  const current = steps.findIndex((st) => !st.done);
+  const color = (i: number) => (steps[i].done ? colors.positive : i === current ? colors.iris : colors.track);
+  const tone = (i: number): Tone => (steps[i].done ? 'positive' : i === current ? 'iris' : 'secondary');
+  const words = steps.map((st, i) => (st.done ? st.doneText : i === current ? `${st.todo} next` : st.todo));
   return (
-    <Card onPress={onPress} accessibilityLabel={`${title}, ${sub}`} style={styles.tile}>
-      <IconTile area={area} icon={icon} />
-      <View style={{ gap: space.xxs }}>
-        <Text variant="bodyStrong">{title}</Text>
-        <Text variant="caption" tone={tone} style={strong ? styles.strong : undefined}>
-          {sub}
-        </Text>
+    <View accessible accessibilityLabel={`Trip progress: ${words.join(', ')}`} style={styles.progress}>
+      <View style={styles.progressRow}>
+        {steps.map((st, i) => (
+          <View key={st.todo} style={[styles.progressBar, { backgroundColor: color(i) }]} />
+        ))}
       </View>
-    </Card>
+      <View style={styles.progressRow}>
+        {steps.map((st, i) => (
+          <Text key={st.todo} variant="caption" tone={tone(i)} style={styles.progressLabel}>
+            {st.done ? st.doneText : st.todo}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+type RowProps = { title: string; sub: string; icon: IconName; area: TintArea; tone?: Tone; strong?: boolean; onPress: () => void };
+
+function AreaRow({ title, sub, icon, area, tone = 'secondary', strong, onPress }: RowProps) {
+  return (
+    <ListRow
+      title={title}
+      value={sub}
+      valueTone={tone}
+      valueStrong={strong}
+      icon={icon}
+      iconColor={areaColors[area]}
+      onPress={onPress}
+      accessibilityLabel={`${title}, ${sub}`}
+    />
   );
 }
 
@@ -284,25 +333,41 @@ export default function TripScreen() {
   const splitText = splitCardText(stats, trip.currency);
 
   return (
-    <Screen withNav contentStyle={styles.content}>
-      <Header trip={trip} />
+    <Screen withNav bleed>
       <Hero trip={trip} />
+      <View style={styles.content}>
+        {error ? (
+          <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
 
-      {error ? (
-        <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
+        <Progress trip={trip} />
 
-      {isLocked ? <LockedSummary trip={trip} /> : null}
+        {next ? (
+          <View {...nextTarget} style={styles.next}>
+            <View style={styles.nextText} accessible>
+              <Text variant="caption" tone="secondary" style={styles.nextKicker}>
+                Next step
+              </Text>
+              <Text variant="heading" accessibilityRole="text">
+                {next.text}
+              </Text>
+            </View>
+            <Button
+              label={next.label}
+              accessibilityLabel={next.action === 'lock' ? 'Lock in the plan' : undefined}
+              onPress={runPip}
+            />
+          </View>
+        ) : null}
 
-      <View style={styles.grid}>
-        <View style={styles.gridRow}>
-          <Tile title="Vote" sub={voteSub(trip)} icon="vote" area="vote" onPress={() => openTab(trip.id, 'vote', 'places')} />
-          <Tile title="Plan" sub={planCardText(trip, stats)} icon="plan" area="plan" onPress={() => openTab(trip.id, 'plan')} />
-        </View>
-        <View style={styles.gridRow}>
-          <Tile
+        {isLocked ? <LockedSummary trip={trip} /> : null}
+
+        <ListGroup inset={ICON_ROW_INSET}>
+          <AreaRow title="Vote" sub={voteSub(trip)} icon="vote" area="vote" onPress={() => openTab(trip.id, 'vote', 'places')} />
+          <AreaRow title="Plan" sub={planCardText(trip, stats)} icon="plan" area="plan" onPress={() => openTab(trip.id, 'plan')} />
+          <AreaRow
             title="Split"
             sub={splitText.text}
             icon="split"
@@ -311,39 +376,19 @@ export default function TripScreen() {
             strong={splitText.tone !== 'muted'}
             onPress={() => openTab(trip.id, 'split')}
           />
-          <Tile title="Photos" sub={photosCardText(stats?.photo_count ?? 0)} icon="photos" area="photos" onPress={() => openTab(trip.id, 'photos')} />
-        </View>
+          <AreaRow title="Photos" sub={photosCardText(stats?.photo_count ?? 0)} icon="photos" area="photos" onPress={() => openTab(trip.id, 'photos')} />
+        </ListGroup>
+
+        <ListGroup>
+          <ListRow
+            title="Trip settings"
+            sub={isOrganiser ? 'Rename, privacy, people' : 'Leave trip'}
+            onPress={() => openSheet(trip.id, 'settings')}
+            accessibilityLabel="Trip settings"
+            accessibilityHint={isOrganiser ? 'Rename, privacy, people' : 'Leave trip'}
+          />
+        </ListGroup>
       </View>
-
-      {next ? (
-        <View {...nextTarget}>
-          <SpeechCard
-            action={
-              <Button
-                size="sm"
-                label={next.label}
-                accessibilityLabel={next.action === 'lock' ? 'Lock in the plan' : undefined}
-                onPress={runPip}
-              />
-            }>
-            {next.text}
-          </SpeechCard>
-        </View>
-      ) : null}
-
-      <Card
-        chevron
-        onPress={() => openSheet(trip.id, 'settings')}
-        accessibilityLabel="Trip settings"
-        accessibilityHint={isOrganiser ? 'Rename, privacy, people' : 'Leave trip'}
-        style={styles.settings}>
-        <View style={styles.settingsText}>
-          <Text variant="label">Trip settings</Text>
-          <Text variant="caption" tone="secondary">
-            {isOrganiser ? 'Rename, privacy, people' : 'Leave trip'}
-          </Text>
-        </View>
-      </Card>
     </Screen>
   );
 }
@@ -351,26 +396,25 @@ export default function TripScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
   centerText: { textAlign: 'center' },
-  content: { gap: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerRight: { flexDirection: 'row', alignItems: 'center' },
-  plus: { marginLeft: space.s6 },
-  hero: {
-    minHeight: 172,
-    borderRadius: radius.xl,
-    paddingVertical: space.s20,
-    paddingHorizontal: space.s20,
-    flexDirection: 'row',
-    gap: space.sm,
-    overflow: 'hidden',
-  },
-  heroText: { flex: 1, gap: space.xs },
-  kicker: { fontSize: 13, lineHeight: 18 },
-  heroPip: { alignSelf: 'flex-end', marginBottom: -34, flexShrink: 0 },
-  grid: { gap: space.md },
-  gridRow: { flexDirection: 'row', gap: space.md },
-  tile: { flex: 1, gap: space.s10 },
-  strong: { fontWeight: '600' },
-  settings: { minHeight: 56, borderRadius: radius.card, paddingVertical: space.s10 },
-  settingsText: { flex: 1, gap: space.xxs },
+  content: { gap: space.s20, paddingHorizontal: space.screenX, paddingTop: space.s20 },
+  hero: { minHeight: 300, justifyContent: 'space-between', overflow: 'hidden' },
+  heroPip: { position: 'absolute', right: -6, bottom: 54, opacity: 0.95 },
+  scrimTop: { position: 'absolute', left: 0, right: 0, top: 0, height: 120 },
+  scrimBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 170 },
+  heroBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg },
+  heroBarRight: { flexDirection: 'row', alignItems: 'center', gap: space.s10 },
+  glass: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, backgroundColor: GLASS, alignItems: 'center', justifyContent: 'center' },
+  faces: { height: MIN_TOUCH, paddingHorizontal: space.s6, borderRadius: MIN_TOUCH / 2, backgroundColor: GLASS, justifyContent: 'center' },
+  heroBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.s20, paddingBottom: space.s20, paddingTop: space.xxxl },
+  heroText: { flex: 1, gap: space.xxs },
+  onPhoto: { color: '#FFFFFF' },
+  onPhotoSoft: { color: 'rgba(255, 255, 255, 0.9)' },
+  progress: { gap: space.s10 },
+  progressRow: { flexDirection: 'row', gap: space.s6 },
+  progressBar: { flex: 1, height: 4, borderRadius: 2 },
+  progressLabel: { flex: 1, fontWeight: '600' },
+  next: { gap: space.md },
+  nextText: { gap: space.xs },
+  nextKicker: { fontWeight: '600' },
 });
