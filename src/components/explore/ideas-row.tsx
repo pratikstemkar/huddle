@@ -29,7 +29,7 @@ export function IdeasRow() {
         </Text>
         <Button label="See all" variant="ghost" size="sm" accessibilityHint="Opens ready-made trips" onPress={() => router.push('/explore')} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={styles.scroller}>
         {destinations.slice(0, SHOWN).map((d) => (
           <DestinationCard
             key={d.id}
@@ -47,5 +47,7 @@ const styles = StyleSheet.create({
   wrap: { gap: space.sm },
   header: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
-  row: { gap: space.md, paddingRight: space.screenX },
+  // Run edge to edge: cancel the screen padding so cards slide off the screen, and pad the content so the first card still lines up.
+  scroller: { marginHorizontal: -space.screenX, flexGrow: 0 },
+  row: { gap: space.md, paddingHorizontal: space.screenX },
 });
