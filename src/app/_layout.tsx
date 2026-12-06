@@ -12,6 +12,7 @@ import { screenName } from '@/lib/analytics-privacy';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { IntroSeenProvider, useIntroSeen } from '@/lib/intro-seen';
 import { configureNotifications } from '@/lib/notifications';
+import { usePipWidget } from '@/lib/pip-widget/use-pip-widget';
 import { posthog } from '@/config/posthog';
 import { useUpdateCheck } from '@/lib/use-update-check';
 import { ThemePreferenceProvider, useThemePreference } from '@/theme/theme-preference';
@@ -28,6 +29,7 @@ function RootStack() {
   const { loaded: themeLoaded } = useThemePreference();
   const { seen: introSeen, loaded: introLoaded, markSeen } = useIntroSeen();
   const [fontsLoaded] = useFonts({ BricolageGrotesque_800ExtraBold });
+  usePipWidget(session?.user.id, loading);
   const ready = fontsLoaded && !loading && themeLoaded && introLoaded;
 
   // Anyone who has signed in on this device knows the app: no intro after they sign out.

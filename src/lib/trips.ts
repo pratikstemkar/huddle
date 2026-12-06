@@ -223,6 +223,8 @@ export function useTrips(userId?: string) {
     summaries,
     photoCounts,
     loading,
+    /** False until the list has loaded once (from storage or the server): an empty list then means no trips. */
+    loaded: data !== undefined,
     error: error ? "Couldn't load your trips. Check your connection and try again." : null,
     refresh,
     revalidate,

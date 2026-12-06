@@ -40,6 +40,9 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 jest.mock('expo-notifications', () => require('./test-utils/notifications-mock').notifications);
 jest.mock('expo-device', () => require('./test-utils/notifications-mock').device);
 
+// The home-screen widget is native (expo-widgets, background tasks); tests check the frames it would get in pip-widget/day.
+jest.mock('@/lib/pip-widget/sync', () => ({ syncPipWidget: jest.fn(), registerPipWidgetTask: jest.fn() }));
+
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 // Reanimated runs its web implementation in tests (see the jest `resolver` in package.json).
