@@ -23,6 +23,11 @@ import { queueResult, rpcCalls } from '../../test-utils/supabase-mock';
 
 jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
 jest.mock('@/lib/use-update-check', () => ({ installUpdateNow: jest.fn() }));
+jest.mock('@/lib/app-download', () => ({
+  ...jest.requireActual('@/lib/app-download'),
+  releaseApkUrl: jest.fn(async (page: string) => page.replace('/tag/v1.4.0', '/download/v1.4.0/huddle-1.4.0.apk')),
+}));
+const APK = 'https://github.com/pratikstemkar/huddle/releases/download/v1.4.0/huddle-1.4.0.apk';
 const installUpdateNow = jest.requireMock('@/lib/use-update-check').installUpdateNow as jest.Mock;
 
 beforeEach(async () => {
@@ -189,10 +194,10 @@ describe('notificationTarget', () => {
 });
 
 describe('openNotificationTarget', () => {
-  it('opens a release page in the browser and leaves the router alone', () => {
+  it("downloads a release page's APK and leaves the router alone", async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     openNotificationTarget('https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0');
-    expect(open).toHaveBeenCalledWith('https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0');
+    await waitFor(() => expect(open).toHaveBeenCalledWith(APK));
     expect(router.push).not.toHaveBeenCalled();
     open.mockRestore();
   });
@@ -243,12 +248,12 @@ describe('useNotifications', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('opens the release page a tapped release notification points at', async () => {
+  it('downloads the APK of the release a tapped release notification points at', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const url = 'https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0';
     notificationState.lastResponse = tapResponse({ url, notificationId: 'rel' });
     await renderHook(() => useNotifications('u1'));
-    expect(open).toHaveBeenCalledWith(url);
+    await waitFor(() => expect(open).toHaveBeenCalledWith(APK));
     expect(rpcCalls).toContainEqual({ name: 'mark_notifications_read', args: { ids: ['rel'] } });
     open.mockRestore();
   });
