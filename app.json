@@ -55,7 +55,36 @@
         {
           "color": "#5257E8"
         }
-      ]
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "PipWidget",
+              "displayName": "Pip",
+              "description": "Pip hangs out on your home screen, counts down to your next trip and tells you when the group needs you.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "initialLayout": "src/lib/pip-widget/widget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 3,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "src/lib/pip-widget/widget.android.tsx"
+              }
+            }
+          ]
+        }
+      ],
+      "expo-background-task"
     ],
     "runtimeVersion": {
       "policy": "fingerprint"
