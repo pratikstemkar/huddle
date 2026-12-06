@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Huddle: plan group trips together</title>
-<meta name="description" content="Find the days everyone is free, vote on where to go, plan each day and split the costs. One app for the whole group. Free, no ads.">
-<meta name="theme-color" content="#F4F5FB" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10121F" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Find the days everyone is free, vote on where to go, plan each day and split the costs. One app for the whole group, with Pip on your home screen. Free, no ads.">
+<meta name="theme-color" content="#5257E8">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Huddle: plan group trips together">
 <meta property="og:description" content="Find the days everyone is free, vote on where to go, plan each day and split the costs. Free, no ads.">
@@ -22,389 +21,379 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
-<style>
-:root {
-  --bg: #F4F5FB;
-  --card: #FFFFFF;
-  --line: #E4E6F1;
-  --text: #171A2F;
-  --text-2: #5A5F7A;
-  --muted: #8A8FA8;
-  --iris: #5257E8;
-  --iris-pressed: #4449D6;
-  --iris-text: #3F43C9;
-  --on-iris: #FFFFFF;
-  --beak: #FFC23D;
-  --on-beak: #171A2F;
-  --ink: #171A2F;
-  --on-ink: #FFFFFF;
-  --t-trip: #FFF1CC;
-  --t-vote: #E9EAFF;
-  --t-plan: #FFE9D6;
-  --t-split: #DDF5EE;
-  --t-photos: #FFE3EA;
-  --shot-shadow: 0 1px 2px rgba(23, 26, 47, .06), 0 12px 32px rgba(23, 26, 47, .10);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #10121F;
-    --card: #1B1E33;
-    --line: #343857;
-    --text: #F1F2FA;
-    --text-2: #B9BDD6;
-    --muted: #8287A6;
-    --iris: #8286FF;
-    --iris-pressed: #9599FF;
-    --iris-text: #A9ACFF;
-    --on-iris: #10121F;
-    --ink: #F1F2FA;
-    --on-ink: #10121F;
-    --t-trip: #3A3220;
-    --t-vote: #2A2D5C;
-    --t-plan: #3D2A1F;
-    --t-split: #173A35;
-    --t-photos: #3D2230;
-    --shot-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
-    color-scheme: dark;
-  }
-}
-
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
-}
-img { display: block; max-width: 100%; }
-a { color: inherit; }
-h1, h2, h3, .display { font-family: "Bricolage Grotesque", -apple-system, sans-serif; font-weight: 700; margin: 0; }
-p { margin: 0; }
-
-.wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 16px; }
-@media (min-width: 640px) { .wrap { padding: 0 24px; } }
-
-/* Top bar */
-.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid transparent; transition: border-color .2s; }
-.top.scrolled { border-bottom-color: var(--line); }
-.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; padding-top: env(safe-area-inset-top); }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
-.brand img { width: 32px; height: 32px; border-radius: 9px; }
-
-/* Buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; font: 600 16px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; transition: transform .12s ease-out, background-color .15s; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-.btn:active { transform: scale(.97); }
-.btn:focus-visible { outline: 3px solid var(--iris); outline-offset: 3px; }
-.btn-iris { background: var(--iris); color: var(--on-iris); }
-@media (hover: hover) { .btn-iris:hover { background: var(--iris-pressed); } }
-.btn-small { min-height: 40px; padding: 0 16px; font-size: 15px; }
-.btn svg { width: 20px; height: 20px; flex: none; }
-
-/* Hero */
-.hero { padding: 32px 0 56px; }
-.hero .wrap { display: grid; gap: 40px; align-items: center; }
-@media (min-width: 880px) { .hero { padding: 64px 0 88px; } .hero .wrap { grid-template-columns: 1.1fr .9fr; gap: 48px; } }
-.hero h1 { font-size: clamp(40px, 9vw, 64px); line-height: 1.02; letter-spacing: -.03em; }
-.hero h1 .hl { color: var(--iris-text); }
-.hero .lede { margin-top: 18px; font-size: 18px; line-height: 1.55; color: var(--text-2); max-width: 32em; }
-.hero .ctas { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-.hero .facts { font-size: 15px; color: var(--muted); }
-.hero-art { justify-self: center; width: min(82%, 320px); }
-
-.phone { border-radius: 34px; overflow: hidden; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shot-shadow); aspect-ratio: 390 / 844; }
-.phone img { width: 100%; height: 100%; object-fit: cover; }
-
-/* Sections */
-section { padding: 56px 0; }
-@media (min-width: 880px) { section { padding: 80px 0; } }
-.section-head { max-width: 640px; margin-bottom: 32px; }
-.section-head h2 { font-size: clamp(30px, 6vw, 44px); line-height: 1.08; letter-spacing: -.025em; }
-.section-head p { margin-top: 12px; font-size: 17px; color: var(--text-2); }
-
-/* Problem */
-.problem { background: var(--card); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.chat { display: grid; gap: 8px; max-width: 420px; margin-top: 28px; }
-.bubble { justify-self: start; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: var(--bg); border: 1px solid var(--line); font-size: 15px; color: var(--text-2); }
-.bubble.me { justify-self: end; border-radius: 18px 18px 6px 18px; background: var(--t-vote); border-color: transparent; color: var(--text); }
-.bubble b { color: var(--text); font-weight: 600; }
-.problem .wrap { display: grid; gap: 24px; }
-@media (min-width: 880px) { .problem .wrap { grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; } .chat { margin-top: 0; justify-self: end; width: 100%; } }
-.problem .fix { margin-top: 16px; font-size: 17px; color: var(--text); }
-
-/* Steps */
-.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: step; }
-@media (min-width: 640px) { .steps { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 960px) { .steps { grid-template-columns: repeat(4, 1fr); } }
-.steps li { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; counter-increment: step; }
-.steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--iris); color: var(--on-iris); font: 700 18px/1 "Bricolage Grotesque", sans-serif; margin-bottom: 14px; }
-.steps h3 { font-size: 20px; line-height: 1.2; }
-.steps p { margin-top: 6px; color: var(--text-2); font-size: 15px; }
-
-/* Features */
-.features { display: grid; gap: 20px; }
-.feature { display: grid; gap: 24px; align-items: center; border-radius: 28px; padding: 28px 20px 0; overflow: hidden; background: var(--tint); }
-.feature .copy { padding: 0 4px; }
-.feature .area { display: inline-block; font-size: 14px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--card) 70%, transparent); padding: 4px 10px; border-radius: 999px; }
-.feature h3 { margin-top: 12px; font-size: clamp(26px, 5vw, 34px); line-height: 1.1; letter-spacing: -.02em; }
-.feature p { margin-top: 10px; color: var(--text-2); font-size: 16px; max-width: 30em; }
-.feature .shot { justify-self: center; width: min(100%, 300px); border-radius: 30px 30px 0 0; overflow: hidden; border: 1px solid var(--line); border-bottom: 0; box-shadow: var(--shot-shadow); background: var(--card); aspect-ratio: 390 / 660; }
-.feature .shot img { width: 100%; height: auto; }
-@media (min-width: 880px) {
-  .feature { grid-template-columns: 1fr 1fr; padding: 48px 48px 0; gap: 48px; }
-  .feature .copy { padding-bottom: 48px; }
-  .feature:nth-child(even) .copy { order: 2; }
-  .feature .shot { width: 320px; }
-}
-
-.extras { margin-top: 20px; display: grid; gap: 12px; }
-@media (min-width: 640px) { .extras { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 960px) { .extras { grid-template-columns: repeat(4, 1fr); } }
-.extra { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
-.extra .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--tint); color: var(--text); margin-bottom: 12px; }
-.extra .ic svg { width: 22px; height: 22px; }
-.extra h3 { font-size: 18px; line-height: 1.25; }
-.extra p { margin-top: 4px; font-size: 15px; color: var(--text-2); }
-
-/* Download */
-.download { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
-.dl-card { background: var(--ink); color: var(--on-ink); border-radius: 32px; padding: 36px 20px 28px; text-align: center; position: relative; overflow: hidden; }
-@media (min-width: 640px) { .dl-card { padding: 56px 40px 40px; } }
-.dl-card .pip { width: 96px; margin: 0 auto 16px; }
-.dl-card h2 { font-size: clamp(32px, 7vw, 48px); line-height: 1.05; letter-spacing: -.025em; }
-.dl-card > p { margin: 12px auto 0; max-width: 30em; color: color-mix(in srgb, var(--on-ink) 72%, transparent); font-size: 17px; }
-.stores { margin: 28px auto 0; display: grid; gap: 12px; max-width: 640px; }
-@media (min-width: 640px) { .stores { grid-template-columns: 1fr 1fr; } }
-.store { display: flex; align-items: center; gap: 14px; text-align: left; min-height: 76px; padding: 14px 18px; border-radius: 20px; text-decoration: none; background: color-mix(in srgb, var(--on-ink) 8%, transparent); color: var(--on-ink); border: 1.5px solid color-mix(in srgb, var(--on-ink) 18%, transparent); transition: transform .12s ease-out, background-color .15s, border-color .15s; touch-action: manipulation; }
-.store:active { transform: scale(.98); }
-.store:focus-visible { outline: 3px solid var(--beak); outline-offset: 3px; }
-@media (hover: hover) { .store:hover { background: color-mix(in srgb, var(--on-ink) 14%, transparent); } }
-.store svg { width: 30px; height: 30px; flex: none; }
-.store .t1 { display: block; font-size: 13px; opacity: .75; }
-.store .t2 { display: block; font: 700 20px/1.2 "Bricolage Grotesque", sans-serif; }
-.store .t3 { display: block; font-size: 13px; opacity: .75; margin-top: 2px; }
-.store.mine { background: var(--beak); color: var(--on-beak); border-color: var(--beak); }
-@media (hover: hover) { .store.mine:hover { background: #FFCB57; } }
-.store.mine .t1, .store.mine .t3 { opacity: .8; }
-
-.help { margin: 24px auto 0; max-width: 640px; text-align: left; display: grid; gap: 8px; }
-.help details { border-radius: 16px; background: color-mix(in srgb, var(--on-ink) 6%, transparent); }
-.help summary { cursor: pointer; list-style: none; padding: 14px 18px; font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.help summary::-webkit-details-marker { display: none; }
-.help summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s; flex: none; opacity: .7; }
-.help details[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
-.help ol { margin: 0; padding: 0 18px 16px 38px; font-size: 15px; color: color-mix(in srgb, var(--on-ink) 78%, transparent); }
-.help li + li { margin-top: 6px; }
-
-footer { padding: 8px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
-footer a { color: var(--text-2); }
-
-/* Pip blinks now and then */
-.pip .eyes { transform-origin: 60px 47px; animation: blink 4.2s infinite; }
-@keyframes blink { 0%, 90%, 96%, 100% { transform: scaleY(1); } 93% { transform: scaleY(.1); } }
-@media (prefers-reduced-motion: reduce) { .pip .eyes { animation: none; } }
-
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-</style>
+<link rel="preload" as="image" href="/get/shots/home.webp" fetchpriority="high">
+<link rel="stylesheet" href="/get/landing.css">
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- Pip, Huddle's penguin, waving. Same shapes as src/components/pip/pip.tsx. -->
-    <symbol id="pip" viewBox="0 0 120 124">
-      <ellipse cx="45" cy="117" rx="12" ry="5" fill="#FFC23D"/>
-      <ellipse cx="75" cy="117" rx="12" ry="5" fill="#FFC23D"/>
-      <ellipse cx="18" cy="74" rx="8" ry="19" fill="#171A2F" transform="rotate(14 18 74)"/>
-      <path d="M90 70C100 62 110 48 116 30C118 24 113 22 109 26C102 34 96 44 90 52Z" fill="#171A2F"/>
-      <path d="M60 6c25 0 42 22 42 54s-17 56-42 56-42-24-42-56S35 6 60 6z" fill="#171A2F"/>
-      <ellipse cx="60" cy="80" rx="27" ry="32" fill="#fff"/>
-      <g class="eyes">
-        <circle cx="46" cy="47" r="16" fill="#fff"/>
-        <circle cx="74" cy="47" r="16" fill="#fff"/>
-        <circle cx="48" cy="47" r="4.5" fill="#171A2F"/>
-        <circle cx="72" cy="47" r="4.5" fill="#171A2F"/>
-        <circle cx="49.6" cy="45.4" r="1.5" fill="#fff"/>
-        <circle cx="73.6" cy="45.4" r="1.5" fill="#fff"/>
-      </g>
-      <circle cx="37" cy="57" r="4.5" fill="#FF9FB2"/>
-      <circle cx="83" cy="57" r="4.5" fill="#FF9FB2"/>
-      <path d="M51 54q9-6 18 0q-9 14-18 0z" fill="#FFC23D"/>
-      <path d="M27 68q33 12 66 0l2 9q-35 13-70 0z" fill="#5257E8"/>
-      <path d="M76 77l8 17-9 3-5-18z" fill="#5257E8"/>
+    <symbol id="sb-icons" viewBox="0 0 78 13">
+      <rect x="0" y="8" width="3" height="4.5" rx=".8"/><rect x="4.6" y="5.6" width="3" height="6.9" rx=".8"/><rect x="9.2" y="3.2" width="3" height="9.3" rx=".8"/><rect x="13.8" y=".6" width="3" height="11.9" rx=".8"/>
+      <path d="M30 2.6c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 30 .9a10.2 10.2 0 0 0-7.2 2.9L24 5a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 30 4.3a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.3c.5 0 1 .2 1.3.5L30 11.1l-1.3-1.3c.3-.3.8-.5 1.3-.5Z"/>
+      <rect x="45" y=".8" width="27" height="11.4" rx="3.6" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1"/><rect x="47" y="2.8" width="23" height="7.4" rx="2"/><path d="M73.5 4.6v3.8c.9-.3 1.5-1 1.5-1.9s-.6-1.6-1.5-1.9Z" fill-opacity=".45"/>
     </symbol>
+    <symbol id="cloud" viewBox="0 0 120 60"><path d="M30 56h66a22 22 0 0 0 2-44 28 28 0 0 0-52-2A20 20 0 0 0 30 56Z"/></symbol>
   </defs>
 </svg>
 
+<div class="progress" aria-hidden="true"></div>
+
 <header class="top" id="top">
   <div class="wrap">
-    <a class="brand" href="#">
-      <img src="/get/icon.png" alt="" width="32" height="32">Huddle
-    </a>
-    <a class="btn btn-iris btn-small" href="#download">Get the app</a>
+    <a class="brand" href="#"><img src="/get/icon.png" alt="" width="32" height="32">Huddle</a>
+    <a class="btn btn-small" href="#download" data-cta>Get the app</a>
   </div>
 </header>
 
 <main>
+  <!-- ============ Hero ============ -->
   <div class="hero">
+    <div class="clouds" aria-hidden="true">
+      <svg class="cloud c1"><use href="#cloud"/></svg>
+      <svg class="cloud c2"><use href="#cloud"/></svg>
+      <svg class="cloud c3"><use href="#cloud"/></svg>
+    </div>
     <div class="wrap">
-      <div>
-        <h1>Plan the trip, <span class="hl">not the group chat.</span></h1>
-        <p class="lede">Huddle is one place where your group finds the days everyone is free, votes on where to go, plans each day and splits the costs. No spreadsheets, no endless polls, no scrolling back to find that link.</p>
+      <div class="hero-copy">
+        <h1><span class="ln"><span style="--i:0">Plan the trip,</span></span><span class="ln"><span style="--i:1">not the group chat.</span></span></h1>
+        <p class="lede">Huddle is where your group picks the dates, votes on the place, plans each day and splits the bills. Everyone sees the same plan, and it actually happens.</p>
         <div class="ctas">
-          <a class="btn btn-iris" href="#download">
+          <a class="btn btn-beak" href="#download" data-cta>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
-            Download Huddle
+            <span data-cta-label>Get Huddle free</span>
           </a>
-          <span class="facts">Free · No ads · Android and iPhone</span>
+          <a class="btn btn-ghost" href="#how">See how it works</a>
+        </div>
+        <div class="facts">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Free</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>No ads</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>iPhone and Android</span>
         </div>
       </div>
-      <div class="hero-art">
-        <div class="phone"><img src="/get/home.jpg" alt="Huddle's home screen: a card from Pip suggesting a vote, then a list of trips with countdowns and status chips" width="780" height="1688" fetchpriority="high"></div>
+
+      <div class="hero-stage" aria-hidden="true">
+        <div class="iphone p-left" style="--sb:#f2f2f7">
+          <div class="iphone-body"><div class="iphone-screen">
+            <div class="sb"><span>9:41</span><svg class="sb-icons" viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span>
+            <img class="scr" src="/get/shots/dates.webp" alt="" width="804" height="1640">
+            <span class="home-ind"></span>
+          </div></div>
+        </div>
+        <div class="iphone p-right" style="--sb:#f2f2f7">
+          <div class="iphone-body"><div class="iphone-screen">
+            <div class="sb"><span>9:41</span><svg class="sb-icons" viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span>
+            <img class="scr" src="/get/shots/split.webp" alt="" width="804" height="1640">
+            <span class="home-ind"></span>
+          </div></div>
+        </div>
+        <div class="iphone p-main" style="--sb:#f2f2f7">
+          <div class="iphone-body"><div class="iphone-screen">
+            <div class="sb"><span>9:41</span><svg class="sb-icons" viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span>
+            <img class="scr" src="/get/shots/home.webp" alt="" width="804" height="1640" fetchpriority="high">
+            <span class="home-ind"></span>
+          </div></div>
+        </div>
+        <div class="notes" id="notes"></div>
       </div>
     </div>
+    <div class="hero-fade"></div>
   </div>
 
-  <section class="problem">
-    <div class="wrap">
-      <div class="section-head" style="margin-bottom:0">
-        <h2>Every trip starts with “we should all go somewhere.”</h2>
-        <p>Then come three hundred messages. Who’s free when? Where are we going? Which weekend did we pick again?</p>
-        <p class="fix"><b>Huddle gives that plan a home</b>, so the trip actually happens.</p>
+  <!-- ============ Problem ============ -->
+  <section class="chat-sec" id="why">
+    <div class="wrap chat-grid">
+      <div class="chat-copy" data-reveal>
+        <div class="kicker"><i></i>Sound familiar?</div>
+        <h2 class="h2">Every trip starts with “we should all go somewhere.”</h2>
+        <p class="sub">Then come three hundred messages. Who’s free when? Where are we going? Who booked what? The plan gets buried, and the trip quietly doesn’t happen.</p>
+        <p class="fix"><b>Huddle gives the plan its own home.</b> Dates, places, the day-by-day and the money, sorted in one place your whole group can see.</p>
       </div>
-      <div class="chat" aria-hidden="true">
-        <div class="bubble"><b>Meera</b> Goa in March??</div>
-        <div class="bubble"><b>Kabir</b> I’m in. Which weekend</div>
-        <div class="bubble"><b>Zoya</b> not the 14th, maybe the 21st?</div>
-        <div class="bubble"><b>Meera</b> wait, who sent that hotel link</div>
-        <div class="bubble me">Making a Huddle. Mark your days there</div>
+      <div class="chat-card" id="chat" data-reveal style="--i:1">
+        <div class="chat-head">
+          <span class="grp">G</span>
+          <span><b>Goa gang</b><small>Meera, Kabir, Zoya, you</small></span>
+          <span class="unread" id="unread">0</span>
+        </div>
+        <div class="chat-body" id="chat-body" aria-hidden="true"></div>
+        <div class="sorted" aria-label="The same trip, sorted in Huddle">
+          <div class="tile" style="--tint:var(--t-vote);--i:0"><small>Dates</small><b>Dec 19–22</b></div>
+          <div class="tile" style="--tint:var(--t-vote);--i:1"><small>Place</small><b>Palolem Beach</b></div>
+          <div class="tile" style="--tint:var(--t-plan);--i:2"><small>Plan</small><b>Day 1 sorted</b></div>
+          <div class="tile" style="--tint:var(--t-split);--i:3"><small>Split</small><b>Who owes what</b></div>
+        </div>
+        <button class="replay" id="replay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6"/><path d="M4.5 15a8 8 0 1 0 1.9-8.3L4 10"/></svg>Replay</button>
       </div>
     </div>
   </section>
 
-  <section>
-    <div class="wrap">
-      <div class="section-head">
-        <h2>How it works</h2>
-        <p>From “we should go” to a locked plan, in four steps.</p>
+  <!-- ============ How it works (pinned) ============ -->
+  <section class="story-sec" id="how">
+    <div class="wrap center story-intro" data-reveal>
+      <div class="kicker"><i></i>How it works</div>
+      <h2 class="h2">From “we should go” to a plan</h2>
+      <p class="sub">Six steps, one app. Keep scrolling.</p>
+    </div>
+    <div class="story" style="--n:6">
+    <div class="story-pin">
+      <div class="segs" aria-hidden="true"><span class="seg"><i></i></span><span class="seg"><i></i></span><span class="seg"><i></i></span><span class="seg"><i></i></span><span class="seg"><i></i></span><span class="seg"><i></i></span></div>
+
+      <div class="story-stage">
+        <div class="phone-wrap">
+          <div class="iphone" id="story-phone" style="--sb:#f2f2f7">
+            <div class="iphone-body"><div class="iphone-screen">
+              <div class="sb"><span>9:41</span><svg class="sb-icons" viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span>
+              <img class="scr on" src="/get/shots/invite.webp" alt="The invite screen: a short code, PONDY27, with Copy link and Share" width="804" height="1640" data-sb="#f2f2f7">
+              <img class="scr" src="/get/shots/dates.webp" alt="The dates calendar, darker where more people are free, with Dec 19 to 22 as the best days" width="804" height="1640" loading="lazy" data-sb="#f2f2f7">
+              <img class="scr" src="/get/shots/places.webp" alt="Places to vote on: Palolem Beach leads with 2 votes" width="804" height="1640" loading="lazy" data-sb="#f2f2f7">
+              <img class="scr" src="/get/shots/celebrate.webp" alt="It's official: Pondicherry, here we come. Jan 15 to 17, 4 going" width="804" height="1640" loading="lazy" data-sb="#ffc23d">
+              <img class="scr" src="/get/shots/plan.webp" alt="The day-by-day plan: sunrise at Rock Beach at 6:00 and lunch at Villa Shanti at 13:00" width="804" height="1640" loading="lazy" data-sb="#f2f2f7">
+              <img class="scr" src="/get/shots/split.webp" alt="Split: you're owed ₹7,116.66, with what Zoya, Kabir and Meera each owe" width="804" height="1640" loading="lazy" data-sb="#f2f2f7">
+              <span class="home-ind"></span>
+            </div></div>
+            <div class="confetti" id="confetti" aria-hidden="true"></div>
+          </div>
+          <div aria-hidden="true">
+            <div class="chip l" data-chip="0"><span class="code"><span>P</span><span>O</span><span>N</span><span>D</span><span class="y">Y</span><span class="y">2</span><span class="y">7</span></span></div>
+            <div class="chip r" data-chip="0"><span class="ic" style="--tint:#DDF5EE">Z</span><span><b>Zoya joined</b><small>4 people in the huddle</small></span></div>
+            <div class="chip l" data-chip="1"><span class="ic" style="--tint:var(--t-trip)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg></span><span><b>Best days</b><small>Dec 19–22 · everyone free</small></span></div>
+            <div class="chip r" data-chip="2"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg></span><span><b>Palolem Beach</b><small>Leading with 2 votes</small></span></div>
+            <div class="chip l" data-chip="3"><span class="ic" style="--tint:var(--t-trip)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><b>Locked in</b><small>Added to everyone’s plan</small></span></div>
+            <div class="chip r" data-chip="4"><span class="ic" style="--tint:var(--t-plan)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><b>6:00 Sunrise</b><small>at Rock Beach, added by you</small></span></div>
+            <div class="chip l" data-chip="5"><span class="ic" style="--tint:var(--t-split)">₹</span><span><b>You’re owed <span data-count="7116.66">₹0</span></b><small>3 payments settle it</small></span></div>
+          </div>
+        </div>
       </div>
+
       <ol class="steps">
-        <li><h3>Start a trip</h3><p>Give it a name like “Goa in March” and pick a colour. Know the dates already? Set them.</p></li>
-        <li><h3>Invite your people</h3><p>Share a short code or link on WhatsApp, or invite a whole group you’ve saved.</p></li>
-        <li><h3>Decide together</h3><p>Everyone taps the days they’re free and suggests places. Then you all vote.</p></li>
-        <li><h3>Lock it in</h3><p>The organiser locks the dates and the place. Now plan each day and split the bills.</p></li>
+        <li class="step on" data-step="0"><span class="n">1 of 6</span><h3>Start a trip, send one link</h3><p>Name it, pick a colour, and drop the invite code in your group chat. Friends are in with a tap.</p></li>
+        <li class="step" data-step="1"><span class="n">2 of 6</span><h3>See when everyone is free</h3><p>Each person taps their free days. The calendar gets darker where you overlap, and Huddle finds the best stretch.</p></li>
+        <li class="step" data-step="2"><span class="n">3 of 6</span><h3>Vote on where to go</h3><p>Anyone can suggest a place with a note, link and photo. Everyone votes, and the leader is clear.</p></li>
+        <li class="step" data-step="3"><span class="n">4 of 6</span><h3>Lock it in</h3><p>The organiser locks the dates and the place. Everyone gets the plan, a countdown and Add to calendar.</p></li>
+        <li class="step" data-step="4"><span class="n">5 of 6</span><h3>Plan each day together</h3><p>Add plans to each day with a time and a note. Empty days stand out, so nothing gets missed.</p></li>
+        <li class="step" data-step="5"><span class="n">6 of 6</span><h3>Split costs without the maths</h3><p>Log who paid for what. Huddle works out who owes whom in as few payments as possible.</p></li>
       </ol>
     </div>
+    </div>
   </section>
 
-  <section style="padding-top:0">
+  <!-- ============ The maths ============ -->
+  <section id="maths">
     <div class="wrap">
-      <div class="section-head">
-        <h2>Everything the trip needs</h2>
-        <p>Each part of the trip has its own tab, and everyone sees changes the moment they happen.</p>
+      <div class="center" data-reveal>
+        <div class="kicker"><i></i>The boring parts, handled</div>
+        <h2 class="h2">Huddle does the maths<br>so nobody has to</h2>
       </div>
-
-      <div class="features">
-        <article class="feature" style="--tint: var(--t-vote)">
-          <div class="copy">
-            <span class="area">Vote · Dates</span>
-            <h3>See the days everyone can make</h3>
-            <p>Each person taps the days they’re free. The calendar fills in darker where more of you overlap, and Huddle picks out the best stretch for you.</p>
+      <div class="maths-grid">
+        <article class="mg" data-reveal>
+          <h3>Best days, found for you</h3>
+          <p>Four calendars, one answer. As people mark their days, the overlap shows itself.</p>
+          <div class="mg-canvas" id="heat">
+            <div class="hm-people">
+              <span class="av" style="--c:#FFD3DC">A</span><span class="av" style="--c:#CDEFE5">M</span><span class="av" style="--c:#FFE7B0">K</span><span class="av" style="--c:#DCD6FF">Z</span>
+              <span class="lbl" id="heat-lbl">0 of 4 marked</span>
+            </div>
+            <div class="hm-wrap" id="hm-wrap">
+              <div class="hm" id="hm" aria-hidden="true"></div>
+            </div>
+            <div class="best-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Fri 18 – Sun 20</b> · all 4 are free</span></div>
           </div>
-          <div class="shot"><img src="/get/dates.jpg" alt="The Dates screen: a December calendar shaded by how many people are free, with Dec 17 to 20 marked as the best days" width="780" height="1688" loading="lazy"></div>
         </article>
-
-        <article class="feature" style="--tint: var(--t-vote)">
-          <div class="copy">
-            <span class="area">Vote · Places</span>
-            <h3>Pick where to go, fairly</h3>
-            <p>Anyone can suggest a place with a note, a link and a photo. Everyone votes, and the leader is plain to see. No more “I thought we said Gokarna.”</p>
+        <article class="mg" data-reveal style="--i:1">
+          <h3>Fewest payments to settle up</h3>
+          <p>Everyone paid for something. Huddle untangles it into the shortest list of who pays whom.</p>
+          <div class="mg-canvas">
+            <div class="dg" id="debts" aria-hidden="true">
+              <svg viewBox="0 0 400 320">
+                <g class="messy">
+                  <line x1="80" y1="60" x2="320" y2="60"/><line x1="80" y1="60" x2="80" y2="260"/><line x1="80" y1="60" x2="320" y2="260"/>
+                  <line x1="320" y1="60" x2="80" y2="260"/><line x1="320" y1="60" x2="320" y2="260"/><line x1="80" y1="260" x2="320" y2="260"/>
+                  <line x1="200" y1="160" x2="80" y2="60"/><line x1="200" y1="160" x2="320" y2="260"/>
+                </g>
+                <g class="clean">
+                  <path d="M96 76 Q140 128 178 146" style="--len:130"/>
+                  <path d="M304 76 Q260 128 222 146" style="--len:130"/>
+                  <path d="M200 252 L200 190" style="--len:62"/>
+                </g>
+              </svg>
+              <div class="node" style="left:20%;top:18.75%"><span class="av" style="--c:#DCD6FF">Z</span><span class="amt">₹4,383</span></div>
+              <div class="node" style="left:80%;top:18.75%"><span class="av" style="--c:#FFE7B0">K</span><span class="amt">₹1,483</span></div>
+              <div class="node you" style="left:50%;top:50%"><span class="av" style="--c:#FFD3DC">A</span></div>
+              <div class="node" style="left:50%;top:86%"><span class="av" style="--c:#CDEFE5">M</span><span class="amt">₹1,250</span></div>
+            </div>
+            <div class="dg-count"><b id="dg-n">8</b><span id="dg-l">IOUs flying around</span></div>
           </div>
-          <div class="shot"><img src="/get/places.jpg" alt="The Places screen: Palolem Beach leading with 2 votes, ahead of Old Goa and Anjuna flea market" width="780" height="1688" loading="lazy"></div>
         </article>
-
-        <article class="feature" style="--tint: var(--t-trip)">
-          <div class="copy">
-            <span class="area">Trip</span>
-            <h3>Lock it in and start counting down</h3>
-            <p>When it’s decided, the organiser locks the dates and the place. Everyone gets the summary, a countdown and an Add to calendar button.</p>
-          </div>
-          <div class="shot"><img src="/get/locked.jpg" alt="A locked trip: 40 days to go to Pondicherry, Jan 13 to 15, with 4 people going, Share plan and Add to calendar" width="780" height="1688" loading="lazy"></div>
-        </article>
-
-        <article class="feature" style="--tint: var(--t-plan)">
-          <div class="copy">
-            <span class="area">Plan</span>
-            <h3>Fill in each day</h3>
-            <p>Add plans to each day of the trip with a time and a note: sunrise at the beach, lunch booked for four. Days with nothing planned yet stand out.</p>
-          </div>
-          <div class="shot"><img src="/get/plan.jpg" alt="The Plan screen: Wednesday with Sunrise at Rock Beach at 6:00 and Lunch at Villa Shanti at 13:00" width="780" height="1688" loading="lazy"></div>
-        </article>
-
-        <article class="feature" style="--tint: var(--t-split)">
-          <div class="copy">
-            <span class="area">Split</span>
-            <h3>Split the costs, skip the maths</h3>
-            <p>Log who paid for what and Huddle works out who owes whom, in as few payments as possible. Mark it settled when the money moves.</p>
-          </div>
-          <div class="shot"><img src="/get/split.jpg" alt="The Split screen: you're owed ₹7,116.66, with what Zoya, Kabir and Meera each owe and a list of expenses" width="780" height="1688" loading="lazy"></div>
-        </article>
-      </div>
-
-      <div class="extras">
-        <div class="extra" style="--tint: var(--t-photos)">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 8"/></svg></div>
-          <h3>One shared album</h3>
-          <p>Everyone adds their photos to the trip, sorted by day.</p>
-        </div>
-        <div class="extra" style="--tint: var(--t-vote)">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.4 0 4 1.6 4.5 4"/></svg></div>
-          <h3>Groups</h3>
-          <p>Save your college gang or flatmates once, then start trips with them in a tap.</p>
-        </div>
-        <div class="extra" style="--tint: var(--t-plan)">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5Z"/><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v2m3-2v2"/></svg></div>
-          <h3>Hangouts</h3>
-          <p>Not a whole trip? Find a time for dinner or a match with your group.</p>
-        </div>
-        <div class="extra" style="--tint: var(--t-trip)">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>
-          <h3>Gentle nudges</h3>
-          <p>Pip reminds the people who haven’t voted yet, so you don’t have to chase them.</p>
-        </div>
       </div>
     </div>
   </section>
 
+  <!-- ============ Widget ============ -->
+  <section class="widget-sec" id="widget">
+    <div class="wrap w-grid">
+      <div class="w-head" data-reveal>
+        <span class="new-pill">New · Home-screen widget</span>
+        <h2 class="h2">Meet Pip, on your home screen</h2>
+        <p class="sub">Pip is Huddle’s penguin. Put him on your home screen and he hangs out through the day, counts down to your next trip, and reminds you when the group is waiting on you.</p>
+      </div>
+      <div class="w-phone" data-reveal style="--i:1">
+        <div class="iphone" id="w-phone" data-sb="light" style="--sb:transparent">
+          <div class="iphone-body"><div class="iphone-screen" style="background:#000">
+            <div class="homescreen" id="hs">
+              <span class="sky-body" aria-hidden="true"></span>
+              <div class="hs-grid">
+                <button class="pw medium" type="button" id="pw-m" aria-label="Pip widget, medium. Tap to pet Pip.">
+                  <span class="pipimg"><img src="/get/pip/pip-stretch.png" alt="" width="360" height="315"></span>
+                  <span class="bub"><span class="t"></span><span class="l"></span></span>
+                </button>
+                <button class="pw small" type="button" id="pw-s" aria-label="Pip widget, small. Tap to pet Pip.">
+                  <span class="bub"><span class="t"></span><span class="l"></span></span>
+                  <span class="pipimg"><img src="/get/pip/pip-stretch.png" alt="" width="360" height="315"></span>
+                </button>
+                <span class="app-ic huddle" aria-hidden="true"></span><span class="app-ic" aria-hidden="true"></span>
+                <span class="app-ic" aria-hidden="true"></span><span class="app-ic" aria-hidden="true"></span>
+                <span class="app-ic" aria-hidden="true"></span><span class="app-ic" aria-hidden="true"></span><span class="app-ic" aria-hidden="true"></span><span class="app-ic" aria-hidden="true"></span>
+              </div>
+              <div class="dock" aria-hidden="true"><span class="app-ic"></span><span class="app-ic"></span><span class="app-ic"></span><span class="app-ic"></span></div>
+            </div>
+            <div class="sb" style="background:transparent"><span id="sb-time">7:00</span><svg class="sb-icons" viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span>
+            <span class="home-ind"></span>
+          </div></div>
+        </div>
+        <p class="sr-only" id="w-live" aria-live="polite"></p>
+      </div>
+      <div class="w-ctl" data-reveal>
+        <div class="w-controls">
+          <div class="modes" role="group" aria-label="How far away the trip is">
+            <button class="mode" type="button" data-mode="40" aria-pressed="true">40 days out</button>
+            <button class="mode" type="button" data-mode="3" aria-pressed="false">3 days out</button>
+            <button class="mode" type="button" data-mode="1" aria-pressed="false">Tomorrow</button>
+            <button class="mode" type="button" data-mode="during" aria-pressed="false">On the trip</button>
+          </div>
+          <div class="clock"><output id="w-time" for="w-range">7:00</output><span id="w-slot">Morning</span></div>
+          <input class="range" id="w-range" type="range" min="12" max="47" step="1" value="14" aria-label="Time of day">
+          <div class="ticks" aria-hidden="true"><span>6:00</span><span>Noon</span><span>6 pm</span><span>Midnight</span></div>
+        </div>
+      </div>
+      <div class="w-more" data-reveal>
+        <div class="w-facts">
+          <div class="w-fact"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><b>A new scene every half hour</b><span>Coffee in the morning, a belly slide after lunch, stars at night, asleep when you are.</span></span></div>
+          <div class="w-fact"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg></span><span><b>Counts down to the trip</b><span>“12 days to Goa”, packing reminders in the last three days, then “Day 2 of 4” while you’re there.</span></span></div>
+          <div class="w-fact"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span><b>Asks at most twice a day</b><span>Only at noon and 7 pm, and only when your vote or your days are missing. Never a nag.</span></span></div>
+          <div class="w-fact"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 5 6.4 5c2 0 3.6 1.1 4.6 2.6C12 6.1 13.6 5 15.6 5 19 5 21 8.4 19.6 11.7 17.5 16.4 12 21 12 21Z"/></svg></span><span><b>Tap him to say hi</b><span>Try it on the widget here.</span></span></div>
+        </div>
+        <p class="w-note">iPhone small and medium, Android 3×2. Arrives with the next app update.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Everything else ============ -->
+  <section id="more">
+    <div class="wrap">
+      <div class="center" data-reveal>
+        <div class="kicker"><i></i>And the rest of the trip</div>
+        <h2 class="h2">Everything around the trip, too</h2>
+        <p class="sub">Small things that save a lot of back and forth.</p>
+      </div>
+      <div class="bento">
+        <article class="b tall row2" style="--tint:var(--t-trip)" data-reveal>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg></div>
+          <h3>Ready-made trips</h3>
+          <p>No idea where to go? Pick a place and a day-by-day plan, then change any of it.</p>
+          <div class="marquee" aria-hidden="true"><div class="marquee-track">
+            <span>Goa</span><span>Kerala</span><span>Rajasthan</span><span>Manali</span><span>Rishikesh</span><span>Bali</span><span>Thailand</span><span>Vietnam</span><span>Sri Lanka</span><span>Dubai</span>
+            <span>Goa</span><span>Kerala</span><span>Rajasthan</span><span>Manali</span><span>Rishikesh</span><span>Bali</span><span>Thailand</span><span>Vietnam</span><span>Sri Lanka</span><span>Dubai</span>
+          </div></div>
+          <div class="shot"><img src="/get/shots/explore.webp" alt="Explore: Goa, Kerala, Rajasthan and Manali with ready-made plans" width="804" height="1640" loading="lazy"></div>
+        </article>
+        <article class="b tall" style="--tint:var(--t-vote);--i:1" data-reveal>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.4 0 4 1.6 4.5 4"/></svg></div>
+          <h3>Groups</h3>
+          <p>Save your college gang or flatmates once. Start a trip or a hangout with them in a tap.</p>
+          <div class="shot"><img src="/get/shots/groups.webp" alt="Your people: College gang and Flatmates, each with Hangout and Trip buttons" width="804" height="1640" loading="lazy"></div>
+        </article>
+        <article class="b" style="--tint:var(--t-plan)" data-reveal>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5Z"/><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v2m3-2v2"/></svg></div>
+          <h3>Hangouts</h3>
+          <p>Not a whole trip? Find a time for dinner, a match or a movie with your group.</p>
+        </article>
+        <article class="b" style="--tint:var(--t-photos)" data-reveal>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 8"/></svg></div>
+          <h3>One shared album</h3>
+          <p>Everyone adds their photos to the trip, sorted by day. No more “send me the pics”.</p>
+        </article>
+        <article class="b" style="--tint:var(--card)" data-reveal>
+          <div class="ic" style="background:var(--iris-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+          <h3>Live for everyone</h3>
+          <p>A vote on one phone shows up on every phone the moment it happens.</p>
+          <div class="live" aria-hidden="true">
+            <div class="live-card"><small>Meera’s phone</small><b>Palolem <em data-live>2</em></b></div>
+            <div class="live-card"><small>Your phone</small><b>Palolem <em data-live>2</em></b></div>
+          </div>
+        </article>
+        <article class="b" style="--tint:var(--t-split)" data-reveal>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>
+          <h3>Gentle nudges</h3>
+          <p>One tap reminds the people who haven’t voted, so you don’t have to chase them.</p>
+        </article>
+        <article class="b tall span2" style="--tint:var(--card)" data-reveal>
+          <div class="ic" style="background:var(--iris-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></div>
+          <h3>Light or dark</h3>
+          <p>Follows your phone, or pick one. Drag to compare.</p>
+          <div class="compare" id="compare" role="slider" aria-label="Compare light and dark mode" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+            <img src="/get/shots/home.webp" alt="" width="804" height="1640" loading="lazy">
+            <img class="dark" src="/get/shots/home-dark.webp" alt="" width="804" height="1640" loading="lazy">
+            <span class="handle"></span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Download ============ -->
   <section class="download" id="download">
     <div class="wrap">
-      <div class="dl-card">
-        <svg class="pip" viewBox="0 0 120 124" role="img" aria-label="Pip, Huddle's penguin, waving"><use href="#pip"/></svg>
-        <h2>Get Huddle</h2>
-        <p>Free, with no ads. Install it, then ask your friends for their trip’s invite code.</p>
+      <div class="dl" data-reveal>
+        <svg class="pip" viewBox="0 0 120 124" role="img" aria-label="Pip, Huddle's penguin, waving">
+          <ellipse cx="45" cy="117" rx="12" ry="5" fill="#FFC23D"/>
+          <ellipse cx="75" cy="117" rx="12" ry="5" fill="#FFC23D"/>
+          <ellipse cx="18" cy="74" rx="8" ry="19" fill="#2A2D45" transform="rotate(14 18 74)"/>
+          <path class="arm" d="M90 70C100 62 110 48 116 30C118 24 113 22 109 26C102 34 96 44 90 52Z" fill="#2A2D45"/>
+          <path d="M60 6c25 0 42 22 42 54s-17 56-42 56-42-24-42-56S35 6 60 6z" fill="#2A2D45"/>
+          <ellipse cx="60" cy="80" rx="27" ry="32" fill="#fff"/>
+          <g class="eyes">
+            <circle cx="46" cy="47" r="16" fill="#fff"/><circle cx="74" cy="47" r="16" fill="#fff"/>
+            <circle cx="48" cy="47" r="4.5" fill="#171A2F"/><circle cx="72" cy="47" r="4.5" fill="#171A2F"/>
+            <circle cx="49.6" cy="45.4" r="1.5" fill="#fff"/><circle cx="73.6" cy="45.4" r="1.5" fill="#fff"/>
+          </g>
+          <circle cx="37" cy="57" r="4.5" fill="#FF9FB2"/><circle cx="83" cy="57" r="4.5" fill="#FF9FB2"/>
+          <path d="M51 54q9-6 18 0q-9 14-18 0z" fill="#FFC23D"/>
+          <path d="M27 68q33 12 66 0l2 9q-35 13-70 0z" fill="#5257E8"/>
+          <path d="M76 77l8 17-9 3-5-18z" fill="#5257E8"/>
+        </svg>
+        <h2>That trip you keep talking about? Start it tonight.</h2>
+        <p>Free, with no ads. Set it up in a minute. Your friends join with one link.</p>
+
+        <ol class="go-steps">
+          <li>Get Huddle on your phone</li>
+          <li>Start a trip and pick a colour</li>
+          <li>Drop the link in your group chat</li>
+        </ol>
 
         <div class="stores">
           <a class="store" id="android" href="https://github.com/pratikstemkar/huddle/releases/latest" rel="noopener">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48 19.44 6.3a.4.4 0 0 0-.7-.4l-1.86 3.22a11.4 11.4 0 0 0-9.76 0L5.26 5.9a.4.4 0 0 0-.7.4L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
-            <span>
-              <span class="t1">For Android</span>
-              <span class="t2">Download the app</span>
-              <span class="t3" id="android-meta">Latest version (APK)</span>
-            </span>
+            <span><span class="t1">For Android</span><span class="t2">Download the app</span><span class="t3" id="android-meta">Latest version (APK)</span></span>
           </a>
           <a class="store" id="ios" href="/">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79a4.43 4.43 0 0 0-3.74 2.27c-1.6 2.77-.41 6.86 1.14 9.11.76 1.1 1.67 2.33 2.85 2.29 1.15-.05 1.58-.74 2.96-.74 1.39 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.22.87-1.27 1.23-2.5 1.25-2.57-.03-.01-2.39-.92-2.4-3.64ZM14.1 5.86c.63-.76 1.05-1.82.94-2.86-.9.04-2 .6-2.65 1.36-.58.67-1.09 1.75-.95 2.78 1 .08 2.03-.51 2.66-1.28Z"/></svg>
-            <span>
-              <span class="t1">For iPhone</span>
-              <span class="t2">Open Huddle</span>
-              <span class="t3">Runs in Safari, no install</span>
-            </span>
+            <span><span class="t1">For iPhone</span><span class="t2">Open Huddle</span><span class="t3">Runs in Safari, no install</span></span>
           </a>
+        </div>
+
+        <div class="share-row">
+          <button class="share-btn" id="share" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span id="share-label">Send Huddle to your group</span></button>
         </div>
 
         <div class="help">
@@ -438,45 +427,12 @@ footer a { color: var(--text-2); }
   </div>
 </footer>
 
-<script>
-(function () {
-  // Point the Android button straight at the latest release's APK, so one tap downloads it.
-  // Until the lookup lands, or if GitHub can't be reached, it opens the release page instead.
-  var android = document.getElementById('android');
-  var meta = document.getElementById('android-meta');
-  fetch('https://api.github.com/repos/pratikstemkar/huddle/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (release) {
-      if (!release || !release.assets) return;
-      var apk = release.assets.find(function (a) {
-        return /\.apk$/.test(a.name || '') && String(a.browser_download_url || '').indexOf('https://github.com/') === 0;
-      });
-      if (!apk) return;
-      android.href = apk.browser_download_url;
-      android.setAttribute('download', '');
-      var mb = apk.size ? ' · ' + Math.round(apk.size / 1048576) + ' MB' : '';
-      meta.textContent = (release.tag_name ? release.tag_name : 'Latest') + mb + ' · APK';
-    })
-    .catch(function () {});
+<div class="dock-cta" id="dock-cta" aria-hidden="true">
+  <img src="/get/icon.png" alt="" width="40" height="40">
+  <span><b>Huddle</b><small>Free · No ads</small></span>
+  <a class="btn btn-iris" href="#download" data-cta tabindex="-1"><span data-cta-label>Get the app</span></a>
+</div>
 
-  // Highlight the button for the phone in hand.
-  var ua = navigator.userAgent || '';
-  var touch = navigator.maxTouchPoints || 0;
-  var platform = /android/i.test(ua) ? 'android'
-    : (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && touch > 1)) ? 'ios' : null;
-  if (platform) {
-    var mine = document.getElementById(platform);
-    mine.classList.add('mine');
-    mine.parentNode.insertBefore(mine, mine.parentNode.firstChild);
-    document.getElementById(platform + '-help').open = true;
-  }
-
-  // A hairline under the top bar once the page scrolls.
-  var top = document.getElementById('top');
-  var onScroll = function () { top.classList.toggle('scrolled', window.scrollY > 8); };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-})();
-</script>
+<script src="/get/landing.js" defer></script>
 </body>
 </html>
