@@ -23,11 +23,22 @@ h1 .hl { color: #3F43C9; display: block; }
 .chip { padding: 10px 18px; border-radius: 999px; font-size: 20px; font-weight: 700; }
 .c1 { background: #FFF1CC; } .c2 { background: #E9EAFF; color: #3F43C9; } .c3 { background: #FFE9D6; } .c4 { background: #DDF5EE; color: #146B58; }
 
-.panel { position: absolute; left: 712px; top: 40px; width: 448px; height: 700px; border-radius: 40px; background: #5257E8; overflow: hidden; }
-.panel::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.14) 1.5px, transparent 1.6px); background-size: 22px 22px; }
-.phone { position: absolute; left: 64px; top: 56px; width: 320px; aspect-ratio: 390 / 844; border-radius: 44px; background: #10121F; padding: 10px; box-shadow: 0 30px 60px rgba(16,18,31,.35); }
-.phone img { width: 100%; height: 100%; border-radius: 35px; display: block; object-fit: cover; }
-.pip { position: absolute; left: 640px; top: 470px; width: 132px; transform: rotate(-8deg); filter: drop-shadow(0 10px 18px rgba(23,26,47,.22)); }
+.panel { position: absolute; left: 700px; top: 40px; width: 460px; height: 700px; border-radius: 40px; background: #5257E8; }
+.panel-dots { position: absolute; inset: 0; border-radius: 40px; overflow: hidden; }
+.panel-dots::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.14) 1.5px, transparent 1.6px); background-size: 22px 22px; }
+.iphone { container-type: inline-size; position: absolute; aspect-ratio: 430 / 902; }
+.iphone-body { position: absolute; inset: 0; border-radius: 16.5cqw; padding: 3.25cqw; background: linear-gradient(145deg, #3a3d4a, #15161d 40%, #2a2c36); box-shadow: 0 30px 60px rgba(16,18,31,.38), 0 0 0 .35cqw #4b4e5c inset; }
+.iphone-screen { position: relative; height: 100%; border-radius: 13.2cqw; overflow: hidden; background: #f2f2f7; }
+.sb { position: absolute; inset: 0 0 auto; height: 12.56cqw; z-index: 3; display: flex; align-items: center; justify-content: space-between; padding: 0 7.4cqw 0 10cqw; color: #000; background: #f2f2f7; font: 600 3.95cqw/1 -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; letter-spacing: -.01em; }
+.sb svg { height: 2.9cqw; width: 17.4cqw; fill: currentColor; }
+.island { position: absolute; left: 50%; top: 2.6cqw; width: 29.3cqw; height: 8.6cqw; transform: translateX(-50%); background: #000; border-radius: 99px; z-index: 4; }
+.scr { position: absolute; left: 0; right: 0; top: 12.56cqw; width: 100%; height: auto; aspect-ratio: 402 / 820; object-fit: cover; display: block; }
+.p-main { width: 262px; left: 92px; top: 52px; z-index: 3; }
+.p-left, .p-right { width: 204px; top: 108px; z-index: 1; }
+.p-left { left: -36px; transform: rotate(-7deg); }
+.p-right { left: 272px; transform: rotate(7deg); }
+.p-left .iphone-body, .p-right .iphone-body { filter: brightness(.9); }
+.pip { position: absolute; left: 566px; top: 486px; z-index: 5; width: 132px; transform: rotate(-8deg); filter: drop-shadow(0 10px 18px rgba(23,26,47,.22)); }
 </style>
 </head>
 <body>
@@ -39,7 +50,16 @@ h1 .hl { color: #3F43C9; display: block; }
     <span class="chip c1">Dates</span><span class="chip c2">Votes</span><span class="chip c3">Plans</span><span class="chip c4">Split</span>
   </div>
 </div>
-<div class="panel"><div class="phone"><img src="../../../public/get/home.jpg" alt=""></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="sb-icons" viewBox="0 0 78 13">
+  <rect x="0" y="8" width="3" height="4.5" rx=".8"/><rect x="4.6" y="5.6" width="3" height="6.9" rx=".8"/><rect x="9.2" y="3.2" width="3" height="9.3" rx=".8"/><rect x="13.8" y=".6" width="3" height="11.9" rx=".8"/>
+  <path d="M30 2.6c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 30 .9a10.2 10.2 0 0 0-7.2 2.9L24 5a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 30 4.3a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.3c.5 0 1 .2 1.3.5L30 11.1l-1.3-1.3c.3-.3.8-.5 1.3-.5Z"/>
+  <rect x="45" y=".8" width="27" height="11.4" rx="3.6" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1"/><rect x="47" y="2.8" width="23" height="7.4" rx="2"/><path d="M73.5 4.6v3.8c.9-.3 1.5-1 1.5-1.9s-.6-1.6-1.5-1.9Z" fill-opacity=".45"/>
+</symbol></defs></svg>
+<div class="panel"><div class="panel-dots"></div>
+  <div class="iphone p-left"><div class="iphone-body"><div class="iphone-screen"><div class="sb"><span>9:41</span><svg viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span><img class="scr" src="../../../public/get/shots/dates.webp" alt=""></div></div></div>
+  <div class="iphone p-right"><div class="iphone-body"><div class="iphone-screen"><div class="sb"><span>9:41</span><svg viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span><img class="scr" src="../../../public/get/shots/split.webp" alt=""></div></div></div>
+  <div class="iphone p-main"><div class="iphone-body"><div class="iphone-screen"><div class="sb"><span>9:41</span><svg viewBox="0 0 78 13"><use href="#sb-icons"/></svg></div><span class="island"></span><img class="scr" src="../../../public/get/shots/home.webp" alt=""></div></div></div>
+</div>
 <svg class="pip" viewBox="0 0 120 124" aria-hidden="true">
   <ellipse cx="45" cy="117" rx="12" ry="5" fill="#FFC23D"/>
   <ellipse cx="75" cy="117" rx="12" ry="5" fill="#FFC23D"/>
