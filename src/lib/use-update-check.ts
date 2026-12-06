@@ -39,3 +39,22 @@ export function useUpdateCheck() {
     return () => sub.remove();
   }, []);
 }
+
+/**
+ * Downloads the newest over-the-air update and restarts into it, for a tapped release notification.
+ * Resolves `false`, without restarting, when there is nothing to install: web, development builds,
+ * offline, or this phone already runs the newest update. The caller then just opens the app.
+ */
+export async function installUpdateNow(): Promise<boolean> {
+  if (Platform.OS === 'web' || !Updates.isEnabled) return false;
+  try {
+    // Compares with the running update, so one the launch check already downloaded still counts.
+    const result = await Updates.checkForUpdateAsync();
+    if (!result.isAvailable) return false;
+    await Updates.fetchUpdateAsync();
+    await Updates.reloadAsync();
+    return true;
+  } catch {
+    return false;
+  }
+}

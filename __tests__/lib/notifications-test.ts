@@ -22,6 +22,8 @@ import { notifications, notificationState, tapResponse } from '../../test-utils/
 import { queueResult, rpcCalls } from '../../test-utils/supabase-mock';
 
 jest.mock('expo-router', () => require('../../test-utils/expo-router-mock'));
+jest.mock('@/lib/use-update-check', () => ({ installUpdateNow: jest.fn() }));
+const installUpdateNow = jest.requireMock('@/lib/use-update-check').installUpdateNow as jest.Mock;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -174,6 +176,7 @@ describe('safeAppPath', () => {
 describe('notificationTarget', () => {
   it.each([
     ['/trip/t1', { app: '/trip/t1' }],
+    ['/?update=1', { update: true }],
     ['https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0', { web: 'https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0' }],
     ['https://github.com/someone-else/huddle/releases/tag/v1.4.0', null],
     ['https://github.com/pratikstemkar/huddle/issues', null],
@@ -192,6 +195,19 @@ describe('openNotificationTarget', () => {
     expect(open).toHaveBeenCalledWith('https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0');
     expect(router.push).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+
+  it('installs the update for a release this phone takes over the air', async () => {
+    installUpdateNow.mockResolvedValueOnce(true);
+    openNotificationTarget('/?update=1');
+    await waitFor(() => expect(installUpdateNow).toHaveBeenCalled());
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('opens the home screen when there is no update to install', async () => {
+    installUpdateNow.mockResolvedValueOnce(false);
+    openNotificationTarget('/?update=1');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/'));
   });
 
   it('opens nothing for a link it does not trust', () => {
