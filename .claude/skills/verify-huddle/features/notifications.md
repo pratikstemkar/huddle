@@ -16,7 +16,7 @@ The migration adds tables, cron and Vault use: verify on an isolated stack (AGEN
 
 ## Release announcements
 
-Migration `…_release_notifications.sql`. `announce_release(secret, ver, runtime, link)` is called by `android.yml`'s `announce` job with the publishable key. It needs Vault's `release_announce_secret` and adds one `app_release` row per user, based on their newest Android `push_tokens` row. If that row's `runtime_version` equals the release's, the row says "Huddle <v> is ready" with url `/`. Otherwise, or if it's null, the row says "Huddle <v> needs a new download" with the GitHub release URL. In Activity, tapping a release URL opens it in the browser (`Linking.openURL`). Nothing outside `https://github.com/pratikstemkar/huddle/releases/` opens.
+Migration `…_release_notifications.sql`. `announce_release(secret, ver, runtime, link)` is called by `android.yml`'s `announce` job with the publishable key. It needs Vault's `release_announce_secret` and adds one `app_release` row per user, based on their newest Android `push_tokens` row. If that row's `runtime_version` equals the release's, the row says "Huddle <v> is ready" with url `/`. Otherwise, or if it's null, the row says "Huddle <v> needs a new download" with the GitHub release URL. Tapping a release URL (notification or Activity) looks up that tag's APK on the GitHub API (`releaseApkUrl` in `src/lib/app-download.ts`) and opens the direct download, falling back to the release page if the lookup fails. Nothing outside `https://github.com/pratikstemkar/huddle/releases/` opens.
 
 On an isolated stack: `select vault.create_secret('local-release-secret', 'release_announce_secret');`, insert `push_tokens` rows with different `runtime_version`s, then:
 

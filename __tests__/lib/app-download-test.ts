@@ -1,4 +1,4 @@
-import { LATEST_RELEASE_URL, latestApkUrl, visitorPlatform } from '@/lib/app-download';
+import { LATEST_RELEASE_URL, latestApkUrl, releaseApkUrl, visitorPlatform } from '@/lib/app-download';
 
 const fetchMock = jest.fn();
 beforeEach(() => {
@@ -28,6 +28,31 @@ describe('latestApkUrl', () => {
   it('ignores an APK hosted anywhere but GitHub', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ assets: [{ name: 'huddle.apk', browser_download_url: 'https://evil.example/huddle.apk' }] }) });
     await expect(latestApkUrl()).resolves.toBe(LATEST_RELEASE_URL);
+  });
+});
+
+describe('releaseApkUrl', () => {
+  const page = 'https://github.com/pratikstemkar/huddle/releases/tag/v1.4.0';
+  const apk = 'https://github.com/pratikstemkar/huddle/releases/download/v1.4.0/huddle-1.4.0-9-abc1234.apk';
+
+  it("links straight to that release's APK, looked up by its tag", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ assets: [{ name: 'huddle-1.4.0-9-abc1234.apk', browser_download_url: apk }] }) });
+    await expect(releaseApkUrl(page)).resolves.toBe(apk);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.github.com/repos/pratikstemkar/huddle/releases/tags/v1.4.0');
+  });
+
+  it('keeps the release page when the APK cannot be found', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    await expect(releaseApkUrl(page)).resolves.toBe(page);
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await expect(releaseApkUrl(page)).resolves.toBe(page);
+  });
+
+  it('looks nothing up for a link that is not a release page', async () => {
+    const latest = 'https://github.com/pratikstemkar/huddle/releases/latest';
+    await expect(releaseApkUrl(latest)).resolves.toBe(latest);
+    await expect(releaseApkUrl(`${page}/../../x`)).resolves.toBe(`${page}/../../x`);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

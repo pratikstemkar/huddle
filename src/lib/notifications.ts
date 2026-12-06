@@ -8,6 +8,7 @@ import * as Updates from 'expo-updates';
 import { useEffect, useRef } from 'react';
 import { Linking, Platform } from 'react-native';
 
+import { RELEASES_URL, releaseApkUrl } from './app-download';
 import { supabase } from './supabase';
 import { installUpdateNow } from './use-update-check';
 
@@ -155,9 +156,6 @@ export function safeAppPath(url: unknown): string | null {
   return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : null;
 }
 
-/** Where Huddle's APKs are published. The only site a notification may open. */
-export const RELEASES_URL = 'https://github.com/pratikstemkar/huddle/releases/';
-
 /**
  * The link of a release this phone takes over the air. A query on the home screen rather than a route
  * of its own, so builds that predate it just open the app instead of landing on "not found".
@@ -185,7 +183,8 @@ export function openNotificationTarget(url: unknown) {
       if (!restarting) router.push('/');
     });
   } else if ('app' in target) router.push(target.app as Href);
-  else Linking.openURL(target.web).catch(() => {});
+  // A release page opens as its APK, like the download button on the landing page.
+  else void releaseApkUrl(target.web).then((url) => Linking.openURL(url).catch(() => {}));
 }
 
 /** The native module behind Expo's tap hook doesn't exist on web, where nothing is ever tapped. */
