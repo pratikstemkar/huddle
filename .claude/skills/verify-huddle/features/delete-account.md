@@ -1,6 +1,6 @@
 # Delete my account
 
-You tab → `Delete account` → `/delete-account`. The screen lists what happens to each of my trips (from `account_deletion_preview()`), then `Type DELETE to confirm` + `Delete my account` (or `Keep my account`, or `Back`). On success the app signs out locally and lands on `/sign-in`.
+Profile screen (avatar on Trips) → `Delete account` → `/delete-account`. The screen lists what happens to each of my trips (from `account_deletion_preview()`), then `Type DELETE to confirm` + `Delete my account` (or `Keep my account`, or `Back`). On success the app signs out locally and lands on `/sign-in`.
 
 ## What happens (`…_delete_account.sql`, `src/lib/account.ts`)
 

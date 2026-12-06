@@ -4,7 +4,7 @@ import { Appearance, Platform } from 'react-native';
 
 import type { Scheme } from './tokens';
 
-/** What the person picked in the You screen. `system` follows the phone. */
+/** What the person picked on the profile screen. `system` follows the phone. */
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 const KEY = 'huddle.theme';

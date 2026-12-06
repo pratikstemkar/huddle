@@ -38,7 +38,7 @@ Use accessibility handles via `find` / `read_page`, then click by `ref`. Never c
 | `/sign-in` | `Sign in as Aarav` / `Meera` / `Kabir` / `Zoya` | button (only when `__DEV__` + `EXPO_PUBLIC_DEV_AUTH=true`) |
 | `/sign-in` | `Continue with Google` | button — real OAuth, **do not drive** |
 | `/sign-in` | `privacy policy` | link (in the footer sentence) |
-| home tabs (`/`, `/groups`, `/profile`) | `Trips` / `Groups` (or `Groups, N waiting`) / `You` | tab |
+| home tabs (`/`, `/groups`) | `Trips` / `Groups` (or `Groups, N waiting`) | tab |
 | home tabs | `Pip: start a new trip` | button (round Pip at the end of the tab bar) → `/new-trip` |
 | `/` (Trips) | `Your profile` | button (the avatar, top right) → `/profile` |
 | `/` | `Nudge them` / `Vote` / `Open` / `Start a trip` / `Join with a code` | button on Pip's hero card (which one depends on your trips) |
@@ -56,7 +56,8 @@ Use accessibility handles via `find` / `read_page`, then click by `ref`. Never c
 | `/join` (opened from Groups, or a link) | `Invite code` | textbox (a trip's code or link, or a group's) |
 | `/join` | `Paste invite code` / `Join trip` | button |
 | `/invite/[code]` | `Sign in to join` / `Go to Huddle` | button (signed out) |
-| `/profile` (You) | `Your name` | textbox (max 40) |
+| `/profile` | `Back` | button |
+| `/profile` | `Your name` | textbox (max 40) |
 | `/profile` | `Iris` … `Coral` | radio (avatar colour), or `Use my initial instead` with a sign-in photo |
 | `/profile` | `Save profile`, `Privacy policy`, `Delete account`, `Sign out` | button |
 | `/privacy` | `Back` / `Done` | button |
@@ -131,7 +132,7 @@ Proof standards: drive the real UI path (no calling `createTrip` or Supabase dir
 ## Cleanup
 
 1. Delete the test rows: `node --env-file=.env.local .claude/skills/verify-huddle/scripts/db.mjs cleanup <email-that-created-them> "$PREFIX"` (organiser-only delete via RLS; refuses any prefix that isn't a slot prefix; prints what it removed). Plans, expenses and album rows cascade with the trip, but storage files don't: for a trip with photos, delete it in the app (`Trip settings` → `Delete trip`), which removes the files first.
-2. Sign out in the tab (`You` tab → `Sign out`) if you'll hand the tab back.
+2. Sign out in the tab (profile (the `Your profile` avatar on Trips) → `Sign out`) if you'll hand the tab back.
 3. `preview_stop {serverId}` for the `web-verify-N` server you started. Never `pkill node`/`expo`, never stop `:8081` or Supabase unless you started them this run.
 4. Evidence stays: confirm `ls .verify-evidence/<run>/` still lists your files.
 

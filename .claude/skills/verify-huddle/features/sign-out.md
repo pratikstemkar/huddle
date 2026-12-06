@@ -1,6 +1,6 @@
 # Sign out
 
-You tab (`/profile`) → `Sign out` (the last row in the list under the profile card) returns you to sign-in.
+profile screen (`/profile`, the avatar on Trips) → `Sign out` (the last row in the list under the profile card) returns you to sign-in.
 
 ## Sub-features
 

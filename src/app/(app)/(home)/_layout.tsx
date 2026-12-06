@@ -28,7 +28,6 @@ export default function HomeTabsLayout() {
     () => [
       { name: 'index', label: 'Trips', icon: 'trips' },
       { name: 'groups', label: 'Groups', icon: 'groups', badge: invites },
-      { name: 'profile', label: 'You', icon: 'you' },
     ],
     [invites],
   );
@@ -53,7 +52,6 @@ export default function HomeTabsLayout() {
       <TabList style={styles.hidden}>
         <TabTrigger name="index" href="/" />
         <TabTrigger name="groups" href="/groups" />
-        <TabTrigger name="profile" href="/profile" />
       </TabList>
     </Tabs>
   );

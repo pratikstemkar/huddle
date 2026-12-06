@@ -8,7 +8,7 @@ import { DEFAULT_PREFS, loadPrefs, PREF_LABELS, savePrefs, type NotificationPref
 import { openSystemSettings, pushPermission, registerForPush, type PushPermission } from '@/lib/notifications';
 import { space } from '@/theme/tokens';
 
-/** The You tab's Notifications card: whether this phone gets pushes, and which kinds. */
+/** The profile screen's Notifications card: whether this phone gets pushes, and which kinds. */
 export function NotificationSettings({ userId }: { userId: string | undefined }) {
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [permission, setPermission] = useState<PushPermission | null>(null);

@@ -11,7 +11,7 @@ export const HOME_STEPS: readonly TourStep[] = [
   { target: 'home.tab.groups', title: 'Groups', text: 'Your regular crews. Invites to trips and groups wait here too.' },
   { target: 'home.pip', title: 'Start a trip', text: 'Tap me any time to start one. Give it a name, then invite your people.' },
   { target: 'home.bell', title: 'Activity', text: 'Who joined, what got locked, and nudges from your group.' },
-  { target: 'home.tab.profile', title: 'You', text: 'Your name, theme and notifications. You can replay this tour from here.' },
+  { target: 'home.profile', title: 'You', text: 'Tap your picture for your name, theme and notifications. You can replay this tour from there.' },
 ];
 
 /** A trip: the usual order things happen in, from voting to photos. */

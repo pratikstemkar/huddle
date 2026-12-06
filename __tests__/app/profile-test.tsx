@@ -25,7 +25,7 @@ jest.mock('@/lib/profile', () => ({
 }));
 
 const { updateProfile } = require('@/lib/profile') as { updateProfile: jest.Mock };
-const ProfileScreen = require('@/app/(app)/(home)/profile').default as () => React.JSX.Element;
+const ProfileScreen = require('@/app/(app)/profile').default as () => React.JSX.Element;
 
 const me = { id: 'u1', display_name: 'Aarav Shah', avatar_url: null, avatar_color: null };
 
@@ -49,7 +49,13 @@ describe('Profile', () => {
     expect(screen.getByText('Huddle 1.0.1')).toBeTruthy();
   });
 
-  it('saves a new name and colour, and stays on the tab', async () => {
+  it('has a back button, since it opens from the avatar rather than a tab', async () => {
+    await render(<ProfileScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('saves a new name and colour, and stays on the screen', async () => {
     updateProfile.mockResolvedValue(undefined);
     await render(<ProfileScreen />);
     const input = screen.getByLabelText('Your name');

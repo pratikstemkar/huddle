@@ -4,7 +4,7 @@ Rows in `notifications` (migration `…_notifications.sql`) are both the in-app 
 
 - **Home:** the bell left of the avatar, `Activity` or `Activity, <n> unread` → `/activity`.
 - **`/activity`:** rows labelled `[Unread. ]<title>. <body>. <time>`; tapping marks it read and opens its `url`. `Mark all read`. On a phone without push: `Turn on notifications` / `Open Settings` card. Empty: "Nothing yet. Invites, nudges and locked plans show up here."
-- **You tab (`/profile`) → Notifications:** switches `Invites`, `Plans settled`, `Nudges`, `People joining`, `App updates` (`notification_prefs`). Off means push is skipped (`push_status = 'skipped'`); Activity still lists it. On web a line explains push is phone-only.
+- **profile screen (`/profile`, the avatar on Trips) → Notifications:** switches `Invites`, `Plans settled`, `Nudges`, `People joining`, `App updates` (`notification_prefs`). Off means push is skipped (`push_status = 'skipped'`); Activity still lists it. On web a line explains push is phone-only.
 - **Trip, group, or Groups tab with an invite or group in it:** the first time a phone opens one, a confirm sheet "Get a ping when the plan moves?" asks before the system prompt (native only, once per phone).
 
 ## Driving it with the built-in browser
@@ -12,7 +12,7 @@ Rows in `notifications` (migration `…_notifications.sql`) are both the in-app 
 The migration adds tables, cron and Vault use: verify on an isolated stack (AGENTS.md).
 
 1. As Aarav (SQL as him, or the app): lock Goa → sign in as Meera → bell reads `Activity, 1 unread` → `/activity` shows "Goa in March is happening / Palolem Beach · <dates>" → tap → `/trip/<goa>` (and the lock celebration) → `read_at` set.
-2. You tab → turn `Nudges` off → `notification_prefs.nudges = false`.
+2. Profile screen (avatar on Trips) → turn `Nudges` off → `notification_prefs.nudges = false`.
 
 ## Release announcements
 

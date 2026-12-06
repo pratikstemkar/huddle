@@ -27,7 +27,7 @@ export async function saveTourSeen(id: TourId) {
   }
 }
 
-/** "Show me around again" on the You tab: both tours play again. */
+/** "Show me around again" on the profile screen: both tours play again. */
 export async function forgetToursSeen() {
   try {
     await AsyncStorage.multiRemove(TOUR_IDS.map(tourSeenKey));

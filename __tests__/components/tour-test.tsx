@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Pressable, Text, View } from 'react-native';
 
-import { tripSteps, type TourStep } from '@/components/tour/steps';
+import { HOME_STEPS, tripSteps, type TourStep } from '@/components/tour/steps';
 import { TourProvider, useAutoTour, useTour, useTourTarget } from '@/components/tour/tour';
 import { loadToursSeen } from '@/lib/tour-seen';
 
@@ -102,5 +102,11 @@ describe('trip tour steps', () => {
     const order = member.map((s) => s.target);
     expect(order.indexOf('trip.tab.vote')).toBeLessThan(order.indexOf('trip.tab.plan'));
     expect(order.indexOf('trip.tab.plan')).toBeLessThan(order.indexOf('trip.tab.split'));
+  });
+
+  it('ends the home tour on the profile picture, not a You tab', () => {
+    const last = HOME_STEPS[HOME_STEPS.length - 1];
+    expect(last.target).toBe('home.profile');
+    expect(HOME_STEPS.some((st) => st.target === 'home.tab.profile')).toBe(false);
   });
 });
