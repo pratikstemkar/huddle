@@ -122,6 +122,7 @@ export default function PhotosTab() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={['top']}>
       <ScrollView
         style={styles.column}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: navClearance(insets) }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.irisText} colors={[colors.iris]} />}>
         <TripBack />

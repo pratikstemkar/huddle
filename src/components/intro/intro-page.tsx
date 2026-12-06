@@ -93,7 +93,7 @@ export function SkyPage({ index, count, width, height, scrollX, active, title, b
   const pip = usePipMood(active, 'hello');
   return (
     <View testID={`intro-page-${index}`} {...pageA11y(active)} style={[styles.page, { width, height, backgroundColor: SKY }]}>
-      <ScrollView contentContainerStyle={styles.grow} bounces={false} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.grow} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
         <View style={[styles.sky, { paddingTop: insets.top }]}>
           <View style={[styles.clouds, { top: 110 + insets.top }]} pointerEvents="none" aria-hidden>
             <Cloud width={100} height={40} top={0} duration={14000} offset={0} span={width} reduced={reduced} />
@@ -177,7 +177,7 @@ export function ReadyPage({ index, count, width, height, scrollX, active, title,
   const pip = usePipMood(active, 'yay');
   return (
     <View testID={`intro-page-${index}`} {...pageA11y(active)} style={[styles.page, { width, height, backgroundColor: colors.tint.trip }]}>
-      <ScrollView contentContainerStyle={styles.grow} bounces={false} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.grow} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
         <View style={[styles.sky, { paddingTop: insets.top + space.sm }]}>
           <View style={[styles.readyTop, { top: insets.top + space.sm }]}>
             <PageDots count={count} step={index} scrollX={scrollX} width={width} on={colors.ink} off={colors.lineStrong} />

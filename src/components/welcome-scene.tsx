@@ -70,7 +70,7 @@ export function WelcomeScene({ children, pipMood = 'hello', scarf, tail, pipLabe
   return (
     <View style={[styles.root, { backgroundColor: GROUND }]}>
       <StatusBar style="light" />
-      <ScrollView contentContainerStyle={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.scroll} alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={[styles.sky, { paddingTop: insets.top, minHeight: PIP_HEIGHT + space.sm + insets.top }]}>
           <View style={[styles.clouds, { top: 120 + insets.top }]} pointerEvents="none" aria-hidden>
             <Cloud width={100} height={40} top={0} duration={14000} offset={0} span={width} reduced={reduced} />
