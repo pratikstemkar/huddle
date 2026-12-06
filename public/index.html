@@ -42,6 +42,13 @@
         height: 100%;
         flex: 1;
       }
+      /* A phone app shows no scrollbars; the browser's own overscroll bounce marks the end. */
+      * {
+        scrollbar-width: none;
+      }
+      *::-webkit-scrollbar {
+        display: none;
+      }
     </style>
   </head>
 

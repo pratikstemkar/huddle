@@ -27,7 +27,7 @@ export function Screen({ children, footer, scroll = true, withNav = false, conte
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={bleed ? (withNav ? [] : ['bottom']) : withNav ? ['top'] : ['top', 'bottom']}>
       <View style={styles.column}>
         {scroll ? (
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {body}
           </ScrollView>
         ) : (

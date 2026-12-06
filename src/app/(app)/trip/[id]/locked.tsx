@@ -80,7 +80,7 @@ export default function LockedScreen() {
   return (
     <View style={[styles.root, ground]}>
       <Confetti />
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.s28, paddingBottom: insets.bottom + space.xxl }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.s28, paddingBottom: insets.bottom + space.xxl }]}>
         <View style={styles.column}>
           <View style={styles.top}>
             <Pip mood="yay" size={180} shadow scarf={tripColors.iris} beakColor={tripColors.coral} accessibilityLabel="Pip jumping for joy" />
