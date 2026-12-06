@@ -111,7 +111,9 @@ p { margin: 0; text-wrap: pretty; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
 .brand img { width: 32px; height: 32px; border-radius: 9px; }
 .top .btn { min-height: 38px; padding: 0 16px; font-size: 15px; }
-.top:not(.solid) .btn { background: #fff; color: var(--iris-text); }
+.top .btn { background: var(--iris); color: var(--on-iris); }
+/* Over the purple hero and the dark widget section the button turns white, so its text must be dark. */
+.top:not(.solid) .btn, .top.solid.dark .btn { background: #fff; color: #3F43C9; }
 
 /* ---------- iPhone frame ---------- */
 /* Width comes from the parent; everything inside scales with it (cqw). */
@@ -220,7 +222,7 @@ p { margin: 0; text-wrap: pretty; }
 .ready .hero .p-right { opacity: 1; transform: translateX(-50%) translateX(58%) rotate(9deg); transition: transform 1.3s var(--spring), opacity .6s var(--ease-out); transition-delay: .78s; }
 
 /* ---------- Sections ---------- */
-section { position: relative; padding: 88px 0; }
+section { position: relative; padding: 64px 0; }
 @media (min-width: 960px) { section { padding: 128px 0; } }
 .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; color: var(--iris-text); margin-bottom: 14px; }
 .kicker i { width: 8px; height: 8px; border-radius: 3px; background: currentColor; }
@@ -275,7 +277,9 @@ section { position: relative; padding: 88px 0; }
 /* ---------- Story (pinned phone) ---------- */
 .story-sec { padding: 88px 0 0; }
 .story-intro { margin-bottom: 8px; }
-.story { height: calc(100svh + var(--n, 6) * 75svh); }
+.story { --step: 50svh; position: relative; height: calc(100svh + var(--n, 6) * var(--step)); }
+/* One snap point per step, at the middle of that step's scroll range. */
+.story .snap { position: absolute; left: 0; width: 1px; height: 1px; top: calc((var(--k) + .5) * var(--step)); pointer-events: none; }
 .story-pin {
   position: sticky; top: 0; height: 100svh; overflow: hidden;
   display: grid; grid-template-rows: auto 1fr auto; gap: 16px;
@@ -533,6 +537,28 @@ html:not(.js) .story-stage { height: 560px; }
 .help details[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
 .help ol { margin: 0; padding: 0 18px 16px 38px; font-size: 15px; color: rgba(241,242,250,.78); }
 .help li + li { margin-top: 6px; }
+
+/* ---------- Paged scrolling ----------
+   landing.js glides to the next of these stops once a scroll settles, so a short swipe is enough.
+   scroll-snap-align only marks the stops here (no scroll-snap-type, so the browser never snaps on its own). */
+.hero, .story .snap { scroll-snap-align: start; }
+.hero-stage, .chat-copy, .chat-card, .story-intro, #maths .center, .mg, .w-head, .w-phone, .w-more, #more .center, .b, .dl {
+  scroll-snap-align: start; scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top) + 12px);
+}
+@media (min-width: 960px) {
+  .hero-stage { scroll-snap-align: none; }
+  .w-phone, .w-more { scroll-snap-align: none; }
+}
+.scroll-cue {
+  position: fixed; z-index: 45; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); width: 48px; height: 48px; margin-left: -24px;
+  display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(38, 40, 120, .55);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.35) inset, 0 8px 20px -8px rgba(10, 12, 40, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: opacity .35s var(--ease-out), transform .35s var(--ease-out); touch-action: manipulation;
+}
+.scroll-cue svg { width: 22px; height: 22px; animation: cue 1.8s var(--ease-out) infinite; }
+.scroll-cue.gone { opacity: 0; transform: translateY(12px); pointer-events: none; }
+@keyframes cue { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .scroll-cue svg { animation: none; } }
 
 footer { padding: 0 0 calc(110px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 @media (min-width: 720px) { footer { padding-bottom: 40px; } }

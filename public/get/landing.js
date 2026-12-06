@@ -54,15 +54,72 @@
   var downloadVisible = false;
   var storyEl = $('.story');
   var widgetSec = $('#widget');
+  var cue = $('#cue');
+  /* ---------- Paged scrolling: once a scroll settles, glide to the next stop in that direction ---------- */
+  var STOPS = '.hero, .hero-stage, .chat-copy, .chat-card, .story-intro, .story .snap, #maths .center, .mg, .w-head, .w-phone, .w-more, #more .center, .b, .dl';
+  function stops() {
+    var max = document.documentElement.scrollHeight - window.innerHeight, out = [];
+    $$(STOPS).forEach(function (el) {
+      var cs = getComputedStyle(el);
+      if (cs.scrollSnapAlign === 'none') return;
+      // Layout position, not getBoundingClientRect: reveal animations shift blocks while they fade in.
+      var top = 0, n = el, m = parseFloat(cs.scrollMarginTop) || 0, h = el.offsetHeight;
+      while (n) { top += n.offsetTop; n = n.offsetParent; }
+      out.push(Math.round(Math.min(max, top - m)));
+      // A block taller than the screen gets a second stop that shows its bottom edge.
+      if (h > window.innerHeight - m - 24) out.push(Math.round(Math.min(max, top + h - window.innerHeight + 24)));
+    });
+    out.push(max);
+    return out.sort(function (a, b) { return a - b; }).filter(function (t, i, a) { return i === 0 || t - a[i - 1] > 120; });
+  }
+  function nextStop(from, dir) {
+    var list = stops(), i;
+    if (dir > 0) { for (i = 0; i < list.length; i++) if (list[i] > from + 8) return list[i]; }
+    else { for (i = list.length - 1; i >= 0; i--) if (list[i] < from - 8) return list[i]; }
+    return null;
+  }
+  var settled = window.scrollY, gliding = false, touching = false, settleTimer = 0, glideTimer = 0;
+  function glide(to) {
+    gliding = true; clearTimeout(glideTimer);
+    glideTimer = setTimeout(function () { gliding = false; settled = window.scrollY; }, 1400);
+    window.scrollTo({ top: to, behavior: 'smooth' });
+  }
+  function onSettle() {
+    if (touching) return;
+    var y = window.scrollY;
+    if (gliding) { gliding = false; clearTimeout(glideTimer); settled = y; return; }
+    var moved = y - settled, vh = window.innerHeight;
+    if (Math.abs(moved) < 12) { settled = y; return; }
+    var dir = moved > 0 ? 1 : -1;
+    var target = nextStop(settled, dir);
+    if (target === null) { settled = y; return; }
+    // A long swipe that already went past the next stop goes to the stop nearest where it ended.
+    if ((target - y) * dir < 0) { var near = nextStop(y - dir * 9, dir); target = near !== null && Math.abs(near - y) < vh * 0.5 ? near : y; }
+    // Blocks taller than the screen scroll freely inside; only pull when the stop is within reach.
+    if (Math.abs(target - y) > vh * 1.5) { settled = y; return; }
+    if (Math.abs(target - y) < 2) { settled = y; return; }
+    glide(target);
+  }
+  if (!reduce) {
+    window.addEventListener('scroll', function () { clearTimeout(settleTimer); settleTimer = setTimeout(onSettle, 140); }, { passive: true });
+    window.addEventListener('touchstart', function () { touching = true; if (gliding) { gliding = false; settled = window.scrollY; } }, { passive: true });
+    window.addEventListener('touchend', function () { touching = false; clearTimeout(settleTimer); settleTimer = setTimeout(onSettle, 140); }, { passive: true });
+    window.addEventListener('resize', function () { settled = window.scrollY; });
+  }
+  cue.addEventListener('click', function () {
+    var t = nextStop(window.scrollY, 1);
+    if (t !== null) { if (reduce) window.scrollTo(0, t); else glide(t); }
+  });
   function onScroll() {
     var y = window.scrollY;
-    top.classList.toggle('solid', y > hero.offsetHeight - 80);
+    top.classList.toggle('solid', y > 12);
     var wr = widgetSec.getBoundingClientRect();
     top.classList.toggle('dark', wr.top < 40 && wr.bottom > 40);
     var sr = storyEl.getBoundingClientRect();
     var inStory = sr.top < window.innerHeight * 0.5 && sr.bottom > window.innerHeight * 0.5;
     var show = y > window.innerHeight * 0.9 && !downloadVisible && !inStory;
     dockCta.classList.toggle('show', show);
+    cue.classList.toggle('gone', y > 40);
     dockCta.setAttribute('aria-hidden', show ? 'false' : 'true');
     dockCta.querySelector('a').tabIndex = show ? 0 : -1;
   }
