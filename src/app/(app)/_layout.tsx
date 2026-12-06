@@ -37,6 +37,7 @@ export default function AppLayout() {
         <Stack.Screen name="hangout/[id]" />
         <Stack.Screen name="join" />
         <Stack.Screen name="activity" />
+        <Stack.Screen name="profile" />
         <Stack.Screen name="delete-account" />
       </Stack>
     </TourProvider>

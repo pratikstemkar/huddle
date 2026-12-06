@@ -10,6 +10,7 @@ import { useTour } from '@/components/tour/tour';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Screen } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
@@ -67,7 +68,7 @@ export default function ProfileScreen() {
 
   if (loading && !profile) {
     return (
-      <Screen withNav scroll={false} contentStyle={styles.center}>
+      <Screen scroll={false} contentStyle={styles.center}>
         <ActivityIndicator color={colors.iris} accessibilityLabel="Loading your profile" />
       </Screen>
     );
@@ -107,9 +108,12 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen withNav>
+    <Screen>
       <View style={styles.page}>
         <View style={styles.header}>
+          <View style={styles.back}>
+            <IconButton icon="back" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          </View>
           <Text variant="callout" tone="secondary" numberOfLines={1}>
             Signed in as {session?.user.email ?? displayName(session)}
           </Text>
@@ -185,7 +189,7 @@ export default function ProfileScreen() {
         <View style={[styles.list, { backgroundColor: colors.card, borderColor: colors.line }]}>
           <Row
             label="Show me around again"
-            hint="Replays the tour of the tabs, and of a trip the next time you open one"
+            hint="Replays the tour of the home screen, and of a trip the next time you open one"
             onPress={() => {
               tour.replay();
               router.navigate('/');
@@ -210,6 +214,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   page: { gap: space.s18 },
   header: { gap: space.xxs },
+  back: { alignSelf: 'flex-start', marginBottom: space.xs },
   card: { borderWidth: 1, borderRadius: radius.xl, padding: space.s20, gap: space.lg },
   preview: { alignItems: 'center', gap: space.sm },
   group: { gap: space.s10 },

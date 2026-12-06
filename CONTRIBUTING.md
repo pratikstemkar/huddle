@@ -112,7 +112,7 @@ Repository settings: variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_URL` (t
 
 ### Release notifications
 
-After the release is published and that commit's OTA Update run has succeeded, the `announce` job calls `announce_release()` in the database. Everyone with Huddle on an Android phone gets a push and an Activity item (unless they turned off **App updates** on the You tab). The message depends on each person's newest phone:
+After the release is published and that commit's OTA Update run has succeeded, the `announce` job calls `announce_release()` in the database. Everyone with Huddle on an Android phone gets a push and an Activity item (unless they turned off **App updates** on the profile screen). The message depends on each person's newest phone:
 
 - **Same runtime version as the release:** the OTA reaches it. "Huddle X.Y.Z is ready. Tap to install it now." Tapping it downloads the update and restarts the app into it (or just opens the app when it's already up to date). Builds from before 1.7 just open the app.
 - **Different or unknown runtime version:** that phone needs the new APK. "Huddle X.Y.Z needs a new download." Tapping it opens the GitHub release page.

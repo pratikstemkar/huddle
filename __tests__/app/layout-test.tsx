@@ -41,7 +41,7 @@ const routes = {
   '(app)/(home)/index': () => <Text>Home screen</Text>,
   '(app)/(home)/groups': () => <Text>Groups screen</Text>,
   '(app)/join': () => <Text>Join screen</Text>,
-  '(app)/(home)/profile': () => <Text>Profile screen</Text>,
+  '(app)/profile': () => <Text>Profile screen</Text>,
   '(app)/new-trip': () => <Text>New trip screen</Text>,
   '(app)/delete-account': () => <Text>Delete account screen</Text>,
   '(app)/trip/[id]/_layout': TripLayout,
@@ -184,8 +184,7 @@ describe('Tab bars', () => {
     expect(queriesFor('trip_invites')).toHaveLength(1);
     await fireEvent.press(screen.getByRole('tab', { name: 'Groups' }));
     expect(await screen.findByText('Groups screen')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'You' }));
-    expect(await screen.findByText('Profile screen')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Trips' }));
     expect(queriesFor('group_invites')).toHaveLength(1);
     expect(queriesFor('trip_invites')).toHaveLength(1);
   });
@@ -197,9 +196,15 @@ describe('Tab bars', () => {
     expect(await screen.findByText('Groups screen')).toBeTruthy();
     expect(screen).toHavePathname('/groups');
     expect(screen.getByRole('tab', { name: 'Groups' })).toBeSelected();
-    await fireEvent.press(screen.getByRole('tab', { name: 'You' }));
+  });
+
+  it('has just the Trips and Groups tabs; the profile opens as its own screen', async () => {
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.queryByRole('tab', { name: 'You' })).toBeNull();
+    await renderRouter(routes, { initialUrl: '/profile' });
     expect(await screen.findByText('Profile screen')).toBeTruthy();
-    expect(screen).toHavePathname('/profile');
+    expect(screen.queryByRole('tab', { name: 'Trips' })).toBeNull();
   });
 
   it('starts a new trip from the Pip button on the main tabs', async () => {

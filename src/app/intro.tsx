@@ -248,7 +248,7 @@ export default function Intro() {
           <ChromeFade from={NOTIFY} to={NOTIFY} scrollX={scrollX} width={width} index={index}>
             <View style={[styles.column, styles.actions]}>
               <Button label="Turn on notifications" icon="bell" onPress={allow} disabled={asking} />
-              <Button label="Not now" variant="ghost" size="md" onPress={afterNotify} disabled={asking} accessibilityHint="You can turn them on later from the You tab" />
+              <Button label="Not now" variant="ghost" size="md" onPress={afterNotify} disabled={asking} accessibilityHint="You can turn them on later from your profile" />
             </View>
           </ChromeFade>
         ) : null}

@@ -329,6 +329,7 @@ export default function Home() {
   const rest = next ? sorted.filter((t) => t !== next) : sorted;
   const firstLoad = loading && trips.length === 0;
   const bell = useTourTarget('home.bell');
+  const me = useTourTarget('home.profile');
   useAutoTour('home', HOME_STEPS, !firstLoad);
 
   useFocusEffect(
@@ -362,6 +363,7 @@ export default function Home() {
             {unread > 0 ? <View style={[styles.unread, { backgroundColor: colors.danger, borderColor: colors.fill }]} /> : null}
           </Pressable>
           <Pressable
+            {...me}
             accessibilityRole="button"
             accessibilityLabel="Your profile"
             accessibilityHint="Edit your name and avatar, or sign out"
