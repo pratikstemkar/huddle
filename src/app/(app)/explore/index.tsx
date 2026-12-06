@@ -51,7 +51,7 @@ export default function Explore() {
           <Pip mood="idle" size={72} tilt={-4} />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow} accessibilityRole="tablist">
           {CATALOG_FILTERS.map((f) => (
             <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
           ))}
@@ -92,7 +92,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   flex: { flex: 1, gap: space.xs },
-  chips: { gap: space.sm, paddingRight: space.screenX },
+  chipRow: { marginHorizontal: -space.screenX, flexGrow: 0 },
+  chips: { gap: space.sm, paddingHorizontal: space.screenX },
   grid: { gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
   cell: { flex: 1 },
